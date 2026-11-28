@@ -381,7 +381,7 @@ class ConfigManagerTest {
     @Test
     void startupSummaryIsLoggedOnlyWhenEnabled() throws Exception {
         newManager().load();
-        assertTrue(logs.contains(Level.INFO, "Configuration loaded: 5 files, language=en, log level=INFO"));
+        assertTrue(logs.contains(Level.INFO, "Configuration loaded: 6 files, language=en, log level=INFO, database=disabled"));
 
         replaceInFile(ConfigFile.CONFIG, "startup-summary: true", "startup-summary: false");
         logs.clear();

@@ -56,7 +56,9 @@ On the first start, the plugin creates its configuration files. In the server co
 [StealASpawner] Created default spawners.yml
 [StealASpawner] Created default economy.yml
 [StealASpawner] Created default collectors.yml
-[StealASpawner] Configuration loaded: 5 files, language=en, log level=INFO (12 ms).
+[StealASpawner] Created default database.yml
+[StealASpawner] Configuration loaded: 6 files, language=en, log level=INFO, database=disabled (12 ms).
+[StealASpawner] Database disabled (database.enabled: false). Features that need persistence are unavailable.
 [StealASpawner] StealASpawner 0.1.0-SNAPSHOT enabled.
 ```
 
@@ -80,3 +82,5 @@ If you see `StealASpawner cannot start: N configuration error(s)`, a configurati
 ## Configuration
 
 The configuration is in `plugins/StealASpawner/`. The defaults work out of the box. To customize the prefix, the messages or the console log level, see [Configuration](../administration/configuration.md), then apply your changes with [`/sas reload`](../commands/sas-reload.md).
+
+The MariaDB database is disabled by default. To enable it, follow [Database Setup](../administration/database-setup.md).

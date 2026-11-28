@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * Loads, validates and publishes the plugin configuration.
@@ -48,6 +49,7 @@ public final class ConfigManager {
     private final ResourceProvider resources;
     private final PluginLog log;
     private final Clock clock;
+    private final Function<String, String> environment;
     private final ConfigValidator validator = new ConfigValidator();
     private final Object loadLock = new Object();
 
@@ -55,10 +57,18 @@ public final class ConfigManager {
     private Map<ConfigFile, YamlConfiguration> defaults;
 
     public ConfigManager(Path dataFolder, ResourceProvider resources, PluginLog log) {
-        this(dataFolder, resources, log, Clock.systemUTC());
+        this(dataFolder, resources, log, Clock.systemUTC(), System::getenv);
     }
 
     public ConfigManager(Path dataFolder, ResourceProvider resources, PluginLog log, Clock clock) {
+        this(dataFolder, resources, log, clock, System::getenv);
+    }
+
+    /**
+     * @param environment lookup of environment variables, used for the database password ({@code System::getenv} in production)
+     */
+    public ConfigManager(Path dataFolder, ResourceProvider resources, PluginLog log, Clock clock, Function<String, String> environment) {
+        this.environment = Objects.requireNonNull(environment, "environment");
         this.dataFolder = Objects.requireNonNull(dataFolder, "dataFolder");
         this.resources = Objects.requireNonNull(resources, "resources");
         this.log = Objects.requireNonNull(log, "log");
@@ -81,14 +91,31 @@ public final class ConfigManager {
         }
     }
 
-    /** Reloads every file. On failure the active snapshot is kept unchanged. */
+    /**
+     * Reloads every file. On failure the active snapshot is kept unchanged.
+     *
+     * <p>{@code database.yml} is only applied at startup. If any of its settings differs from the
+     * active configuration, the whole reload is rejected so that the active snapshot always matches
+     * the database connection actually in use.</p>
+     */
     public ReloadResult reload() {
         synchronized (loadLock) {
             Attempt attempt = attempt();
-            if (attempt.snapshot == null) {
-                log.warning("Reload failed with " + attempt.errors.size()
+            List<ConfigIssue> errors = new ArrayList<>(attempt.errors);
+            ConfigurationSnapshot active = snapshot;
+            if (attempt.snapshot != null && active != null) {
+                for (DatabaseConfiguration.Change change : active.database().restartRequiredChanges(attempt.snapshot.database())) {
+                    ConfigIssue issue = ConfigIssue.error(ConfigFile.DATABASE, change.path(),
+                            "this setting is only applied at startup: restart the server to change it",
+                            change.activeValue() + " (active value, kept)", change.newValue());
+                    log.severe(issue.format());
+                    errors.add(issue);
+                }
+            }
+            if (attempt.snapshot == null || !errors.isEmpty()) {
+                log.warning("Reload failed with " + errors.size()
                         + " error(s). The previous configuration is still active.");
-                return new ReloadResult(false, attempt.errors, attempt.warnings, ConfigFile.values().length, attempt.duration);
+                return new ReloadResult(false, errors, attempt.warnings, ConfigFile.values().length, attempt.duration);
             }
             publish(attempt.snapshot, attempt.durationMillis());
             return new ReloadResult(true, List.of(), attempt.warnings, ConfigFile.values().length, attempt.duration);
@@ -129,6 +156,7 @@ public final class ConfigManager {
         if (newSnapshot.diagnostics().startupSummary()) {
             log.info("Configuration loaded: " + ConfigFile.values().length + " files, language="
                     + newSnapshot.general().language() + ", log level=" + newSnapshot.logging().level()
+                    + ", database=" + (newSnapshot.database().enabled() ? "enabled" : "disabled")
                     + " (" + durationMillis + " ms).");
         }
     }
@@ -165,7 +193,7 @@ public final class ConfigManager {
             return finish(start, null, errors, List.of());
         }
 
-        ConfigValidator.Result result = validator.validate(parsed, bundled, clock.instant());
+        ConfigValidator.Result result = validator.validate(parsed, bundled, clock.instant(), environment, dataFolder);
         result.warnings().forEach(issue -> log.warning(issue.format()));
         result.errors().forEach(issue -> log.severe(issue.format()));
         return finish(start, result.snapshot(), result.errors(), result.warnings());

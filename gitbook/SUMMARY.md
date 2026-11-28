@@ -20,6 +20,7 @@
 
 * [Commands](commands/README.md)
   * [/sas reload](commands/sas-reload.md)
+  * [/sas database status](commands/sas-database-status.md)
 * [Permissions & Ranks](permissions/README.md)
 
 ## Server Owners
@@ -29,6 +30,15 @@
   * [Messages](administration/messages.md)
   * [Reserved Files](administration/reserved-files.md)
   * [Troubleshooting](administration/troubleshooting.md)
+
+## Database
+
+* [Database Setup](administration/database-setup.md)
+  * [MariaDB Installation](administration/mariadb-installation.md)
+  * [Database Configuration](administration/database-configuration.md)
+  * [Database Security](administration/database-security.md)
+  * [Database Status](administration/database-status.md)
+  * [Database Troubleshooting](administration/database-troubleshooting.md)
 
 ## Updates
 

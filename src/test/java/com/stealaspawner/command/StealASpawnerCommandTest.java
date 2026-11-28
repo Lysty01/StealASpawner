@@ -99,7 +99,7 @@ class StealASpawnerCommandTest {
         player.performCommand("sas reload");
 
         String message = next(player);
-        assertTrue(message.startsWith(PREFIX + "Configuration reloaded (5 files, "), message);
+        assertTrue(message.startsWith(PREFIX + "Configuration reloaded (6 files, "), message);
         assertNotSame(before, plugin.configManager().snapshot());
         assertEquals(LogLevel.DEBUG, plugin.configManager().snapshot().logging().level());
     }
@@ -135,7 +135,7 @@ class StealASpawnerCommandTest {
 
         server.dispatchCommand(console, "sas reload");
 
-        assertTrue(next(console).startsWith(PREFIX + "Configuration reloaded (5 files, "));
+        assertTrue(next(console).startsWith(PREFIX + "Configuration reloaded (6 files, "));
     }
 
     @Test
@@ -146,8 +146,8 @@ class StealASpawnerCommandTest {
         server.dispatchCommand(console, "sas fly");
         server.dispatchCommand(console, "sas reload now");
 
-        assertEquals(PREFIX + "Usage: /sas reload", next(console));
-        assertEquals(PREFIX + "Unknown subcommand: fly. Usage: /sas reload", next(console));
+        assertEquals(PREFIX + "Usage: /sas reload | /sas database status", next(console));
+        assertEquals(PREFIX + "Unknown subcommand: fly. Usage: /sas reload | /sas database status", next(console));
         assertEquals(PREFIX + "Invalid syntax. Usage: /sas reload", next(console));
     }
 

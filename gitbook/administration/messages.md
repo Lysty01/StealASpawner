@@ -34,15 +34,29 @@ success: "<gradient:#c084fc:#7c3aed>Done!</gradient> <gray>It worked."
 | Key | Default (English) | Placeholders | Used when |
 |---|---|---|---|
 | `plugin.enabled` | `StealASpawner <version> enabled.` | `<version>` | Logged in the console at startup (formatting is removed in the log) |
-| `command.usage` | `Usage: /<label> reload` | `<label>` | `/sas` without arguments, sender allowed to reload |
+| `command.usage` | `Usage: <usage>` | `<usage>`, `<label>` | `/sas` without arguments, sender allowed to use at least one sub-command |
 | `command.no-permission` | `You don't have permission to use this command.` | — | Sender lacks [`stealaspawner.admin.reload`](../permissions/README.md) |
-| `command.unknown-subcommand` | `Unknown subcommand: <subcommand>. Usage: /<label> reload` | `<subcommand>`, `<label>` | `/sas <something unknown>` |
+| `command.unknown-subcommand` | `Unknown subcommand: <subcommand>. Usage: <usage>` | `<subcommand>`, `<usage>`, `<label>` | `/sas <something unknown>` |
 | `command.invalid-syntax` | `Invalid syntax. Usage: <usage>` | `<usage>` | `/sas reload` with extra arguments |
 | `reload.success` | `Configuration reloaded (<files> files, <duration> ms).` | `<files>`, `<duration>` | Successful reload |
 | `reload.failure` | `Reload failed: <errors> error(s). The previous configuration is still active. See the server console for details.` | `<errors>` | Failed reload |
 | `error.internal` | `An internal error occurred. See the server console for details.` | — | Unexpected error; details are only written to the console |
+| `database.status.header` | `Database status` | — | First line of [`/sas database status`](../commands/sas-database-status.md) |
+| `database.status.disabled` | `The database is disabled in database.yml: no data is saved.` | — | Status when the database is disabled |
+| `database.status.state` | `State: <state> - <availability>` | `<state>`, `<availability>` | Status |
+| `database.status.server` | `MariaDB version: <version>` | `<version>` | Status |
+| `database.status.migrations` | `Schema version: <schema-version> - <migrations>` | `<schema-version>`, `<migrations>` | Status |
+| `database.status.pool` | `Connections: <active> active, <idle> idle, <total> open, <max> max` | `<active>`, `<idle>`, `<total>`, `<max>` | Status |
+| `database.status.queue` | `Pending SQL tasks: <pending> / <capacity>` | `<pending>`, `<capacity>` | Status |
+| `database.status.last-check` | `Last availability check: <time> - <result>` | `<time>`, `<result>` | Status |
+| `database.status.latency` | `Latency of the last successful check: <latency>` | `<latency>` | Status |
+| `database.status.error` | `Last error: <error>` | `<error>` (never contains a password) | Status, when the database is unavailable |
 
-`<label>` is the command name the sender typed (`sas` or `stealaspawner`).
+`<label>` is the command name the sender typed (`sas` or `stealaspawner`). `<usage>` lists the sub-commands the sender is allowed to use, for example `/sas reload | /sas database status`.
+
+{% hint style="info" %}
+**Updating from phase 1.2:** your `messages.yml` is never overwritten. Missing `database.status.*` messages use the built-in defaults (a warning is logged). Old `command.usage` texts that only mention `/<label> reload` keep working; replace them with `<usage>` to list every sub-command.
+{% endhint %}
 
 ## Missing or invalid messages
 
@@ -63,9 +77,9 @@ plugin:
   enabled: "StealASpawner <version> enabled."
 
 command:
-  usage: "<gray>Try <white>/<label> reload</white>"
+  usage: "<gray>Try <white><usage></white>"
   no-permission: "<red>Admins only."
-  unknown-subcommand: "<red>No idea what <white><subcommand></white> means. <gray>Try /<label> reload"
+  unknown-subcommand: "<red>No idea what <white><subcommand></white> means. <gray>Try <usage>"
   invalid-syntax: "<red>Too many arguments. <gray>Usage: <white><usage></white>"
 
 reload:
