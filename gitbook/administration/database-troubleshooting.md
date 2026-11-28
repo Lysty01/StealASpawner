@@ -26,6 +26,7 @@ Start with [`/sas database status`](../commands/sas-database-status.md): it show
 | `Connection refused`, `Could not connect` | MariaDB is stopped, wrong host/port, or a firewall | Start MariaDB, check `host`/`port`, test with the `mariadb` client from the server machine. |
 | `Access denied for user` | Wrong account or password, or the account is not allowed from this host | Check the password and `CREATE USER '...'@'host'`. |
 | `Unknown database` | The database does not exist | `CREATE DATABASE stealaspawner ...` |
+| `Trying to connect with ssl, but ssl not enabled in the server` | The server has no TLS (default on MariaDB 10.11 and before 11.4) while `ssl-mode` requires it | Enable TLS on MariaDB, upgrade to 11.4+, or use `ssl-mode: disable` if MariaDB is on the same machine. See [Database Configuration](database-configuration.md). |
 | `SSL`, `certificate`, `PKIX`, `hostname` | TLS verification failed | Use the host name of the certificate, set `ssl-ca-file`, or (same machine only) `ssl-mode: disable`. |
 | `request timed out`, `connect timed out` | MariaDB too slow or unreachable | Check the network; raise `pool.connection-timeout-ms` if the link is slow. |
 | `command denied`, `CREATE command denied` | The account lacks migration privileges | Grant `CREATE, ALTER, INDEX, REFERENCES` (see [Database Security](database-security.md#account-privileges)). |

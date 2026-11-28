@@ -82,6 +82,10 @@ The environment variable is the recommended method: the password then never appe
 
 `trust` and `disable` with a remote host produce a warning. MariaDB 11.4 and newer enable TLS by default with a generated certificate, which MariaDB Connector/J can verify without extra files when the account has a password. For a certificate signed by your own authority, set `ssl-ca-file`.
 
+{% hint style="warning" %}
+**MariaDB 10.11 and older 11.x releases do not enable TLS by default.** With the default `ssl-mode: verify-full`, the connection then fails with `Trying to connect with ssl, but ssl not enabled in the server`. Either enable TLS on the server (recommended, see the [MariaDB documentation](https://mariadb.com/kb/en/securing-connections-for-client-and-server/)), upgrade to MariaDB 11.4 or newer, or — only when MariaDB runs on the same machine — use `ssl-mode: disable`.
+{% endhint %}
+
 ## `pool` — connection pool (HikariCP)
 
 | Path | Default | Accepted values | Effect |

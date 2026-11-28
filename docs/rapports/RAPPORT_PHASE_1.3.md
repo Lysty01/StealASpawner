@@ -303,7 +303,7 @@ Non testé sur serveur réel : les permissions côté joueur (aucun client Minec
 | Job | Contenu | Statut |
 |---|---|---|
 | `build` | Compilation, tests unitaires et MockBukkit, `checkDocs`, JAR, rapports | Voir la PR #5 |
-| `integration (11.8.10)` / `integration (10.11.20)` | Tests d'intégration Testcontainers, rapports | Voir la PR #5 |
+| `integration (11.8.10)` / `integration (10.11.20)` | Tests d'intégration Testcontainers, rapports | Premier passage : build ✅, 11.8.10 ✅, **10.11.20 ❌** (TLS du contrôle Testcontainers, § 19 n° 10), corrigé puis relancé |
 
 Le statut final de GitHub Actions est donné dans le message de fin de phase et sur la PR. **La CI est le premier environnement où Testcontainers et MariaDB 10.11 sont exécutés** : en local, l'absence de Docker a imposé le mode serveur externe sur 11.8.10.
 
@@ -320,6 +320,7 @@ Le statut final de GitHub Actions est donné dans le message de fin de phase et 
 | 7 | Avertissement MariaDB : nom de contrainte de clé primaire ignoré | V1 simplifiée. Elle n'avait jamais été appliquée en dehors des bases de test, qui ont été recréées. |
 | 8 | Latence « unknown » juste après le démarrage, et « 0 ms » | Mesure dès la requête de version ; affichage « < 1 ms » |
 | 9 | GitBook avait passé la langue de l'espace en `fr` | Remise en `en` (valeur du schéma officiel). **Conflit possible** : si la langue est rechangée dans l'interface GitBook, GitBook réécrira le fichier. |
+| 10 | **CI, job MariaDB 10.11.20 en échec** (1ʳᵉ tentative de correction automatique) : `Trying to connect with ssl, but ssl not enabled in the server`. MariaDB Connector/J 4 exige TLS par défaut ; MariaDB 10.11 n'a pas TLS configuré d'origine. Le contrôle de démarrage de Testcontainers échouait avant les tests (`initializationError`). Le job 11.8.10 et le build étaient verts. | `withUrlParam("sslMode", "disable")` sur le conteneur de test uniquement (les tests choisissent leur propre mode TLS). Comportement du plugin inchangé et voulu (`verify-full` refuse un serveur sans TLS), désormais documenté dans GitBook (*Database Configuration*, *Database Troubleshooting*). |
 
 ## 20. Limites connues
 
@@ -342,7 +343,8 @@ Le statut final de GitHub Actions est donné dans le message de fin de phase et 
 | `efdeb5e` | `test(database): add MariaDB integration tests` |
 | `33dd0f8` | `ci: run MariaDB integration tests on MariaDB 11.8.10 and 10.11.20` |
 | `f22cfc8` | `docs: document phase 1.3 architecture, packaging, changelog and development log` |
-| *(ce rapport)* | `docs: add phase 1.3 development report` |
+| `ff69866` | `docs: add phase 1.3 development report` |
+| *(correctif)* | `fix(ci): disable TLS for the Testcontainers readiness check on MariaDB 10.11` |
 
 Le build (120 tests, `checkDocs`) a été vérifié à l'état du commit `f9ac394`.
 

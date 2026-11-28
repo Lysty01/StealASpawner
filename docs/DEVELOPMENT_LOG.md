@@ -181,3 +181,10 @@ HikariCP 7.1.0 · MariaDB Connector/J 4.0.0 (Java 17+) · Flyway 13.13.0 (`flywa
 - Test de saturation involontaire (300 opérations pour une file de 256) : comportement correct (`OVERLOADED`), test ramené sous la capacité.
 - Avertissement MariaDB « Name 'pk_sas_metadata' ignored for PRIMARY key » : nom de contrainte retiré de la V1 (jamais appliquée hors bases de test).
 - Latence « unknown » juste après le démarrage : mesurée dès la requête de version ; affichage « < 1 ms ».
+
+### Correctif CI (PR #5)
+
+- Job `Tests d'intégration MariaDB 10.11.20` en échec, build et job 11.8.10 verts. Log : `Trying to connect with ssl, but ssl not enabled in the server` lors du contrôle de démarrage Testcontainers (`initializationError`, aucun test exécuté).
+- Cause : MariaDB Connector/J 4 active TLS par défaut ; MariaDB 10.11 n'a pas TLS configuré d'origine.
+- Correction : `withUrlParam("sslMode", "disable")` sur le conteneur de test. Le plugin est inchangé : `verify-full` refuse volontairement un serveur sans TLS. Cas documenté dans GitBook (configuration et dépannage).
+- Vérification locale : 120 tests unitaires, 19 tests d'intégration (MariaDB 11.8.10), `checkDocs` OK. Le passage sur 10.11 n'est vérifiable qu'en CI (pas de Docker local).

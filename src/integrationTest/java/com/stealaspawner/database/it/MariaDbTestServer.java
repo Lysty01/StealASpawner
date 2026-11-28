@@ -63,7 +63,11 @@ public final class MariaDbTestServer {
                     required("SAS_IT_MARIADB_ADMIN_PASSWORD"), "external MariaDB " + externalHost + ":" + port);
         }
         String image = System.getenv().getOrDefault("SAS_IT_MARIADB_IMAGE", DEFAULT_IMAGE);
-        MariaDBContainer container = new MariaDBContainer(image).withEnv("MARIADB_ROOT_PASSWORD", ROOT_PASSWORD);
+        // MariaDB Connector/J 4 requires TLS by default, but MariaDB < 11.4 has no TLS out of the box:
+        // the Testcontainers readiness check must connect without TLS (the tests choose their own mode).
+        MariaDBContainer container = new MariaDBContainer(image)
+                .withEnv("MARIADB_ROOT_PASSWORD", ROOT_PASSWORD)
+                .withUrlParam("sslMode", "disable");
         container.start();
         Runtime.getRuntime().addShutdownHook(new Thread(container::stop));
         return new MariaDbTestServer(container.getHost(), container.getMappedPort(3306), "root", ROOT_PASSWORD,
