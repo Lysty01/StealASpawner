@@ -356,6 +356,41 @@ class DatabaseManagerTest {
     }
 
     @Test
+    void availabilityFollowsTheDatabaseStateWithoutDuplicatingIt() throws Exception {
+        newManager(TestDatabaseConfigs.enabled(), workingFactory(), migrations());
+        assertEquals(com.stealaspawner.core.lifecycle.Availability.Status.UNAVAILABLE, DatabaseAvailability.of(manager.state()).status());
+        manager.start().get(5, TimeUnit.SECONDS);
+        assertTrue(DatabaseAvailability.of(manager.state()).isAvailable());
+
+        provider.failOnGetConnection = true;
+        manager.runHealthCheck();
+        assertEquals(com.stealaspawner.core.lifecycle.Availability.Status.DEGRADED, DatabaseAvailability.of(manager.state()).status());
+
+        provider.failOnGetConnection = false;
+        manager.runHealthCheck();
+        assertTrue(DatabaseAvailability.of(manager.state()).isAvailable(), "recovers when MariaDB answers again");
+
+        manager.shutdown();
+        assertEquals("database stopped", DatabaseAvailability.of(manager.state()).reason());
+    }
+
+    @Test
+    void everyDatabaseStateHasAnAvailability() {
+        assertEquals("database disabled in database.yml", DatabaseAvailability.of(DatabaseState.DISABLED).reason());
+        for (DatabaseState state : DatabaseState.values()) {
+            assertEquals(state == DatabaseState.READY, DatabaseAvailability.of(state).isAvailable(), state.name());
+        }
+    }
+
+    @Test
+    void shutdownBoundCoversEveryShutdownStep() {
+        newManager(TestDatabaseConfigs.enabled(4, 16, 3), workingFactory(), migrations());
+
+        // connection timeout 1000 ms + 1 s, shutdown timeout 3 s + 1 s, pool close 5 s
+        assertEquals(java.time.Duration.ofMillis(2_000 + 4_000 + DatabaseManager.POOL_CLOSE_TIMEOUT_MS), manager.shutdownBound());
+    }
+
+    @Test
     void startCanOnlyBeCalledOnce() {
         newManager(TestDatabaseConfigs.disabled(), config -> provider, migrations());
         manager.start();

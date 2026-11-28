@@ -329,6 +329,17 @@ public final class DatabaseManager implements DatabaseService {
     }
 
     /**
+     * Upper bound of {@link #shutdown()}: health check ({@code connection-timeout-ms} + 1 s), running
+     * operations ({@code shutdown-timeout-seconds} + 1 s) and pool closing ({@value #POOL_CLOSE_TIMEOUT_MS} ms).
+     * Blocked connections may be released later, in the background (at {@code socket-timeout-ms}).
+     */
+    public Duration shutdownBound() {
+        return Duration.ofMillis(config.pool().connectionTimeoutMs() + 1_000)
+                .plusSeconds(config.executor().shutdownTimeoutSeconds() + 1L)
+                .plusMillis(POOL_CLOSE_TIMEOUT_MS);
+    }
+
+    /**
      * Stops the service within a bounded time: refuses new operations, stops the health monitor,
      * lets running operations finish for {@code executor.shutdown-timeout-seconds}, cancels the rest,
      * then closes the pool. Safe to call several times. SQL work must never wait for the main thread,
