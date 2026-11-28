@@ -15,9 +15,9 @@
 | Indicateur | Résultat |
 |---|---|
 | `./gradlew clean build` | ✅ BUILD SUCCESSFUL |
-| Tests unitaires et MockBukkit | ✅ **125 réussis**, 0 échec, 0 ignoré (47 existants conservés, 78 nouveaux) |
-| Tests d'intégration MariaDB réelle | ✅ **19 réussis**, 0 échec, 0 ignoré, sur **MariaDB 10.11.20 et 11.8.10** (Testcontainers, CI) et sur MariaDB 11.8.10 locale |
-| GitHub Actions (dernier commit vérifié `2588bb5`) | ✅ 3 jobs sur 3 : build, intégration 11.8.10, intégration 10.11.20 |
+| Tests unitaires et MockBukkit | ✅ **126 réussis**, 0 échec, 0 ignoré (47 existants conservés, 79 nouveaux) |
+| Tests d'intégration MariaDB réelle | ✅ **21 réussis** en local (MariaDB 11.8.10). En CI sur `7e542fb` : **19/19 sur 10.11.20 et 19/19 sur 11.8.10**, 0 ignoré (les 2 tests d'arrêt borné ajoutés ensuite sont vérifiés par la CI du dernier commit) |
+| GitHub Actions | `2588bb5` ✅ et `7e542fb` ✅ (3 jobs sur 3 chacun) ; dernier commit : voir § 18 |
 | `checkDocs` | ✅ 38 fichiers Markdown, 178 liens, 25 pages GitBook, 1 commande, 2 permissions |
 | Tests Paper 1.21.11 réels | ✅ 10 scénarios sur 10 |
 | Fuite de mot de passe (logs Paper, diagnostics, tests) | ✅ 0 occurrence |
@@ -182,7 +182,7 @@ Les dépendances existantes (Paper API, JUnit 6.1.3, MockBukkit 4.116.3) n'ont p
 | Thread principal | Les appels bloquants de `TransactionManager` y sont interdits (`MAIN_THREAD`). Aucun `join()`/`get()` dans le plugin. Retour sur le thread serveur via `serverThread()`. |
 | Initialisation | Pool, version et migrations exécutés sur un thread SQL ; `onEnable` rend la main immédiatement |
 | Surveillance | Thread démon `StealASpawner-DB-Health`, délai fixe entre deux vérifications |
-| Arrêt | Délai borné (`shutdown-timeout-seconds` + 1 s), interruption des tâches puis annulation de la file ; testé, y compris pendant l'initialisation |
+| Arrêt | Borné de bout en bout : surveillance (`connection-timeout-ms` + 1 s), opérations (`shutdown-timeout-seconds` + 1 s), fermeture du pool (5 s maximum, dans un thread dédié). Soit environ 30 s au maximum avec les valeurs par défaut. Mesuré sur MariaDB réelle : **2,0 s** avec une requête bloquée (`SELECT SLEEP(600)`), **7,0 s** avec un MariaDB muet (contre 29,5 s avant correction). Testé aussi pendant l'initialisation et avec un pool impossible à fermer |
 
 ## 10. Migrations
 
@@ -263,18 +263,18 @@ Aucune commande SQL arbitraire, de suppression ou de réinitialisation n'existe.
 | `DatabaseConfigTest` | 24 | Chemin de CA avec `&` refusé, chemin avec espaces transmis intact au pilote et URL sans identifiant (vérifié par le parseur de MariaDB Connector/J), Création de `database.yml`, configuration valide, port, taille de pool, threads, délais, TLS (valeur invalide, avertissement, CA absente), identifiants manquants, `root`, hôte et nom invalides, variable d'environnement (priorité, absente), masquage des secrets, base désactivée, changement SQL au reload (refus complet, activation) |
 | `TransactionManagerTest` | 12 | Commit, rollback, exception initiale, échec de rollback, commit incertain sans rejeu, éviction, imbriquées, thread principal, connexion indisponible, concurrence, classification |
 | `DatabaseExecutorTest` | 6 | Thread dédié nommé, exceptions, saturation (refus immédiat, jamais sur l'appelant), arrêt borné, annulation de la file, refus après l'arrêt |
-| `DatabaseManagerTest` | 17 | Désactivée, initialisation réussie, refus avant `READY`, initialisation hors thread appelant, opérations sur threads SQL, échec de connexion sans fuite, échec de migration, `DEGRADED`/`READY`, connexion invalide, anti-spam, erreur pendant une opération, absence de fuite, arrêt (refus, idempotence, attente bornée, pendant l'initialisation), arrêt du thread de surveillance et de tous les threads SQL |
+| `DatabaseManagerTest` | 18 | Désactivée, initialisation réussie, refus avant `READY`, initialisation hors thread appelant, opérations sur threads SQL, échec de connexion sans fuite, échec de migration, `DEGRADED`/`READY`, connexion invalide, anti-spam, erreur pendant une opération, absence de fuite, arrêt (refus, idempotence, attente bornée, pendant l'initialisation), arrêt du thread de surveillance et de tous les threads SQL, arrêt borné même si le pool ne peut pas être fermé |
 | `MigrationManagerTest` | 3 | Options de sécurité Flyway, table et emplacement, V1 sans opération destructive |
 | `DatabaseStatusCommandTest` | 11 | Permission accordée, refusée, console, base désactivée, indisponible, dégradée, diagnostics complets, syntaxe, usage selon les permissions, complétion, aucune exécution de SQL |
 | `PluginPackagingTest` | 3 | Bibliothèques de `plugin.yml` égales aux versions testées, ServiceLoader, ressources embarquées |
 
 ## 16. Tests d'intégration
 
-**19 réussis, 0 échec, 0 ignoré**, contre **MariaDB 11.8.10 réelle** (serveur portable officiel, mode externe). Aucune base H2.
+**21 réussis, 0 échec, 0 ignoré** en local contre **MariaDB 11.8.10 réelle** (serveur portable officiel, mode externe) ; en CI (Testcontainers) sur **MariaDB 10.11.20 et 11.8.10** (voir § 18 pour le résultat par commit). Aucune base H2.
 
 | Classe | Tests |
 |---|---|
-| `DatabaseIntegrationTest` (12) | Démarrage complet (connexion, migration, `READY`), requêtes préparées avec valeur hostile, commit, rollback complet, 50 écritures concurrentes sans perte, persistance après redémarrage sans réexécution des migrations, mauvais mot de passe sans fuite, serveur injoignable en moins de 15 s, perte et reprise de connexion (proxy TCP), restitution des connexions (200 opérations), arrêt laissant finir une requête en cours, TLS négocié selon la version |
+| `DatabaseIntegrationTest` (14) | Démarrage complet (connexion, migration, `READY`), requêtes préparées avec valeur hostile, commit, rollback complet, 50 écritures concurrentes sans perte, persistance après redémarrage sans réexécution des migrations, mauvais mot de passe sans fuite, serveur injoignable en moins de 15 s, perte et reprise de connexion (proxy TCP), restitution des connexions (200 opérations), arrêt laissant finir une requête en cours, TLS négocié selon la version, **arrêt borné avec une requête bloquée (2,0 s) et avec un MariaDB muet (7,0 s)** grâce au mode « trou noir » du proxy TCP |
 | `MigrationIntegrationTest` (7) | Première installation puis second démarrage, migration modifiée (checksum), migration échouée avec commit implicite et sans réparation automatique, migration plus récente que le plugin refusée, schéma inconnu non adopté, `clean` impossible, vrai pool HikariCP |
 
 Protection anti-faux positif : la tâche `integrationTest` échoue si 0 test est exécuté ou si au moins un test est ignoré.
@@ -302,12 +302,17 @@ Non testé sur serveur réel : les permissions côté joueur (aucun client Minec
 
 ## 18. Résultats CI
 
-| Job | Contenu | Statut |
-|---|---|---|
-| `build` | Compilation, tests unitaires et MockBukkit, `checkDocs`, JAR, rapports | ✅ sur `2588bb5` |
-| `integration (11.8.10)` / `integration (10.11.20)` | Tests d'intégration Testcontainers, rapports | Premier passage : build ✅, 11.8.10 ✅, **10.11.20 ❌** (TLS du contrôle Testcontainers, § 19 n° 10). Après correction (`2588bb5`) : **11.8.10 ✅ 19/19, 10.11.20 ✅ 19/19**, 0 ignoré |
+Résultats **par commit**. Un commit plus récent remplace le précédent sur la PR ; chaque ligne indique le commit exact vérifié.
 
-Correction automatique de la CI : **1 tentative sur 3** utilisée. Testcontainers et MariaDB 10.11 ne sont exécutés qu'en CI (pas de Docker en local). Les commits ajoutés après `2588bb5` (§ 21) sont vérifiés par la CI de la PR.
+| Commit | Contenu | Build (compilation, unitaires, MockBukkit, `checkDocs`, JAR) | Intégration MariaDB 11.8.10 | Intégration MariaDB 10.11.20 | Statut |
+|---|---|---|---|---|---|
+| `f22cfc8` | Premier push de la phase | — | — | — | Annulé (remplacé par le push suivant, `cancel-in-progress`) |
+| `ff69866` | + rapport | ✅ | ✅ 19/19 | ❌ `initializationError` : contrôle Testcontainers refusé par TLS (§ 19 n° 10), aucun test exécuté | ❌ Échec |
+| `2588bb5` | Correctif TLS du contrôle Testcontainers | ✅ (120 tests) | ✅ 19/19, 0 ignoré | ✅ 19/19, 0 ignoré | ✅ Succès |
+| `7e542fb` | Revue : chemin CA avec `&`, attente du thread de surveillance | ✅ (125 tests) | ✅ 19/19, 0 ignoré | ✅ 19/19, 0 ignoré | ✅ Succès |
+| *(arrêt borné)* | Arrêt borné même si MariaDB est muet (§ 19 n° 12) : +1 test unitaire, +2 tests d'intégration | Vérifié en local : ✅ 126 tests | Vérifié en local : ✅ 21/21 (MariaDB 11.8.10 portable) | CI uniquement (pas de Docker en local) | Voir la PR #5 et le message de fin de phase |
+
+Correction automatique de la CI : **1 tentative sur 3** utilisée (`2588bb5`). Testcontainers et MariaDB 10.11 ne sont exécutés qu'en CI.
 
 ## 19. Problèmes rencontrés
 
@@ -323,6 +328,8 @@ Correction automatique de la CI : **1 tentative sur 3** utilisée. Testcontainer
 | 8 | Latence « unknown » juste après le démarrage, et « 0 ms » | Mesure dès la requête de version ; affichage « < 1 ms » |
 | 9 | GitBook avait passé la langue de l'espace en `fr` | Remise en `en` (valeur du schéma officiel). **Conflit possible** : si la langue est rechangée dans l'interface GitBook, GitBook réécrira le fichier. |
 | 10 | **CI, job MariaDB 10.11.20 en échec** (1ʳᵉ tentative de correction automatique) : `Trying to connect with ssl, but ssl not enabled in the server`. MariaDB Connector/J 4 exige TLS par défaut ; MariaDB 10.11 n'a pas TLS configuré d'origine. Le contrôle de démarrage de Testcontainers échouait avant les tests (`initializationError`). Le job 11.8.10 et le build étaient verts. | `withUrlParam("sslMode", "disable")` sur le conteneur de test uniquement (les tests choisissent leur propre mode TLS). Comportement du plugin inchangé et voulu (`verify-full` refuse un serveur sans TLS), désormais documenté dans GitBook (*Database Configuration*, *Database Troubleshooting*). |
+| 11 | Revue : un chemin `ssl-ca-file` contenant `&` était tronqué silencieusement par le pilote (`/srv/a&b/ca.pem` devenait `/srv/a`). | Refusé par la validation ; chemins avec espaces vérifiés avec le parseur du pilote (`7e542fb`). |
+| 12 | **Arrêt non borné quand MariaDB cesse de répondre en silence** : 29,5 s mesurées, soit `socket-timeout-ms`, qui peut aller jusqu'à 1 h. Le dump de threads montre que `Connection.abort()` (MariaDB Connector/J), appelé par `HikariDataSource.close()`, attend le verrou tenu par le thread SQL bloqué en lecture. L'interruption ne débloque pas une lecture socket. | Fermeture du pool dans un thread démon dédié, attente limitée à 5 s, avertissement journalisé. La connexion bloquée est libérée en arrière-plan au plus tard à `socket-timeout-ms`. Arrêt mesuré : 7,0 s. Tests : unitaire (pool impossible à fermer) et intégration (requête bloquée, MariaDB muet). |
 
 ## 19 bis. Revue ciblée (points d'attention du responsable)
 
@@ -333,8 +340,18 @@ Correction automatique de la CI : **1 tentative sur 3** utilisée. Testcontainer
 | Transactions et rollbacks | 12 tests unitaires + 4 tests sur MariaDB réelle (commit, rollback complet, 50 écritures concurrentes, valeur hostile) | ✅ |
 | Perte de connexion et reconnexion | Unitaires, proxy TCP en intégration, arrêt réel de MariaDB sur Paper | ✅ |
 | Aucun SQL bloquant sur le thread principal | Appels bloquants refusés (`MAIN_THREAD`) ; init, opérations et surveillance sur threads dédiés ; `/sas database status` sans SQL ; **nouveau** test : `serverThread()` planifie sur le thread principal sans exécuter sur l'appelant | ✅ |
-| Fermeture des connexions et exécuteurs | Compteur de connexions ouvertes à 0, pool réel `active = 0` ; **corrigé** : l'arrêt attend désormais la fin du thread de surveillance (borné) ; **nouveau** test : plus aucun thread `StealASpawner-DB*` vivant après l'arrêt | ✅ |
+| Fermeture des connexions et exécuteurs | Compteur de connexions ouvertes à 0, pool réel `active = 0` ; **corrigé** : l'arrêt attend désormais la fin du thread de surveillance (borné) ; **nouveau** test : plus aucun thread `StealASpawner-DB*` vivant après l'arrêt ; **corrigé** : la fermeture du pool est bornée à 5 s même quand MariaDB ne répond plus (§ 19 n° 12) | ✅ |
 | Protection des identifiants | Masquage, URL sans identifiant **vérifiée par le parseur du pilote** ; **corrigé** : un chemin de CA contenant `&` était tronqué silencieusement par le pilote (`/srv/a&b/ca.pem` → `/srv/a`), il est désormais refusé par la validation | ✅ |
+
+## 19 ter. Vérifications avant validation définitive
+
+| Demande | Vérification | Résultat |
+|---|---|---|
+| CI complète de `7e542fb` | GitHub Actions run 46155639125 | ✅ build, 11.8.10 (19/19), 10.11.20 (19/19), 0 ignoré |
+| TLS désactivé pour le contrôle Testcontainers sans effet en production | `sslMode=disable` n'apparaît que dans `src/integrationTest` (conteneur et connexion admin de test). L'URL de production est construite uniquement depuis `ssl-mode` validé (`verify-full` par défaut, `allow` refusé). Le JAR ne contient **aucune** classe ni migration de test (0 occurrence). Le `database.yml` embarqué est en `verify-full`. | ✅ Aucun impact sur la production |
+| Arrêt borné, MariaDB injoignable ou SQL bloqué | Tests d'intégration réels : requête bloquée **2,0 s**, MariaDB muet **7,0 s** (défaut corrigé, § 19 n° 12) ; test unitaire avec pool impossible à fermer (5,0 s) ; arrêt pendant l'initialisation (1,0 s) ; scénario Paper réel rejoué | ✅ Borné (environ 30 s au maximum avec les valeurs par défaut) |
+| Rapport distinguant les commits | § 18 : un résultat par commit | ✅ |
+| Conflits avec `develop` | `develop` = `70bcd3e`, qui est aussi la base de la branche ; `git merge-tree` sans conflit | ✅ Aucun conflit |
 
 ## 20. Limites connues
 
@@ -342,6 +359,7 @@ Correction automatique de la CI : **1 tentative sur 3** utilisée. Testcontainer
 - **Premier démarrage** : Paper doit atteindre Maven Central pour télécharger les bibliothèques.
 - **Échec au démarrage** : état `FAILED` jusqu'au redémarrage, sans nouvelle tentative automatique (choix documenté).
 - **Un seul compte** pour les migrations et l'exécution. La séparation passe par une procédure GRANT/REVOKE documentée ; elle n'est pas encore configurable.
+- **Arrêt avec un MariaDB muet** : le serveur s'arrête en temps borné, mais une connexion bloquée n'est libérée qu'en arrière-plan, à l'expiration de `socket-timeout-ms` (thread démon). Un avertissement est journalisé.
 - **Pendant une coupure**, la détection prend jusqu'à un intervalle de vérification plus `connection-timeout-ms`. Les opérations lancées entre-temps échouent avec `CONNECTION_FAILED`.
 - **Reload** : tout changement de `database.yml` impose un redémarrage.
 - HikariCP écrit ses propres avertissements (« Failed to validate connection ») pendant une coupure.
@@ -359,7 +377,8 @@ Correction automatique de la CI : **1 tentative sur 3** utilisée. Testcontainer
 | `f22cfc8` | `docs: document phase 1.3 architecture, packaging, changelog and development log` |
 | `ff69866` | `docs: add phase 1.3 development report` |
 | `2588bb5` | `fix(ci): disable TLS for the Testcontainers readiness check on MariaDB 10.11` |
-| *(revue)* | `fix(database): reject CA paths the driver cannot parse and wait for the health monitor on shutdown` |
+| `7e542fb` | `fix(database): reject CA paths the driver cannot parse and wait for the health monitor on shutdown` |
+| *(arrêt borné)* | `fix(database): bound pool shutdown when MariaDB stops answering` |
 
 Le build (120 tests, `checkDocs`) a été vérifié à l'état du commit `f9ac394`.
 
@@ -369,7 +388,7 @@ Le build (120 tests, `checkDocs`) a été vérifié à l'état du commit `f9ac39
 
 ## 23. Éléments restant à valider
 
-1. **Relire et valider** la PR #5 (CI verte sur MariaDB 10.11.20 et 11.8.10).
+1. **Relire et valider** la PR #5 : CI verte sur `2588bb5` et `7e542fb` ; résultat du dernier commit (arrêt borné) dans la PR.
 2. **Politique d'échec au démarrage** : le plugin reste actif avec la base `FAILED`. À confirmer, ou à remplacer par une désactivation du plugin dans une phase de gameplay.
 3. **Choix de packaging** (`libraries` de Paper) et contrainte Internet au premier démarrage.
 4. **Langue GitBook** : vérifier qu'elle reste `en` après la synchronisation.

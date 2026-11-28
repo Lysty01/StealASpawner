@@ -68,6 +68,10 @@ Never delete successful entries of `sas_schema_history`.
 * The plugin checks again every `health-check.interval-seconds` and returns to `READY` by itself once MariaDB answers.
 * Check MariaDB (`systemctl status mariadb`, disk space, `max_connections`) and the network.
 
+## `The connection pool did not close within 5 s`
+
+Logged at shutdown when MariaDB stopped answering while an operation was waiting for it. The server still stops normally; the blocked connection is released when `pool.socket-timeout-ms` expires. Check why MariaDB stopped answering (network, overloaded server).
+
 ## `The SQL queue is full`
 
 More operations were requested than the threads could handle; the extra ones were refused without being executed. Check `/sas database status` (latency, pending tasks) and MariaDB performance. Raising `executor.queue-capacity` only hides a slow database.

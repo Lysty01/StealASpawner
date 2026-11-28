@@ -143,6 +143,15 @@ public final class MariaDbTestServer {
                     new DatabaseConfiguration.HealthCheck(3_600));
         }
 
+        /** Configuration with a short shutdown timeout, for the bounded-shutdown tests. */
+        public DatabaseConfiguration configWithShutdownTimeout(String host, int port, int shutdownSeconds) {
+            return new DatabaseConfiguration(true, host, port, name, user, Secret.of(password), DatabaseConfiguration.PasswordSource.FILE,
+                    "", DatabaseConfiguration.SslMode.DISABLE, "",
+                    new DatabaseConfiguration.Pool(10, 1, 2_000, 1_000, 600_000, 1_800_000, 30_000),
+                    new DatabaseConfiguration.Executor(4, 256, shutdownSeconds),
+                    new DatabaseConfiguration.HealthCheck(3_600));
+        }
+
         /** Direct configuration, without proxy. */
         public DatabaseConfiguration config() {
             return config(server.host(), server.port());

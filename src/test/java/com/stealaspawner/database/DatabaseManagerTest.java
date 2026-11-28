@@ -300,6 +300,33 @@ class DatabaseManagerTest {
     }
 
     @Test
+    void shutdownIsBoundedEvenIfThePoolCannotBeClosed() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        VersionAwareProvider stuckPool = new VersionAwareProvider(provider) {
+            @Override
+            public void close() {
+                try {
+                    release.await(30, TimeUnit.SECONDS); // like Connection.abort() waiting for a blocked socket read
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        };
+        newManager(TestDatabaseConfigs.enabled(1, 4, 1), config -> stuckPool, migrations());
+        manager.start().get(5, TimeUnit.SECONDS);
+
+        long start = System.nanoTime();
+        manager.shutdown();
+        long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+        release.countDown();
+
+        assertTrue(elapsed < DatabaseManager.POOL_CLOSE_TIMEOUT_MS + 3_000, "shutdown took " + elapsed + " ms");
+        assertEquals(DatabaseState.STOPPED, manager.state());
+        assertTrue(logs.contains(Level.WARNING, "The connection pool did not close within 5 s"));
+        assertFalse(logs.contains(Level.INFO, "Database connections closed."));
+    }
+
+    @Test
     void startCanOnlyBeCalledOnce() {
         newManager(TestDatabaseConfigs.disabled(), config -> provider, migrations());
         manager.start();
@@ -315,7 +342,7 @@ class DatabaseManagerTest {
     }
 
     /** Wraps the fake provider so that {@code SELECT VERSION()} returns a MariaDB version. */
-    private static final class VersionAwareProvider implements ConnectionProvider {
+    private static class VersionAwareProvider implements ConnectionProvider {
         private final FakeConnectionProvider delegate;
 
         private VersionAwareProvider(FakeConnectionProvider delegate) {

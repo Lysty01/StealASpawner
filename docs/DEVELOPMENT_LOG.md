@@ -196,3 +196,11 @@ HikariCP 7.1.0 · MariaDB Connector/J 4.0.0 (Java 17+) · Flyway 13.13.0 (`flywa
   - **Défaut corrigé** : MariaDB Connector/J découpe les options de l'URL sur `&` ; un chemin `ssl-ca-file` contenant `&` était tronqué silencieusement. Il est désormais refusé par la validation (les espaces sont transmis intacts, vérifié avec le parseur du pilote).
   - **Défaut corrigé** : l'arrêt n'attendait pas la fin du thread de surveillance ; attente bornée ajoutée.
   - Tests ajoutés : chemin de CA (`&`, espaces, URL sans identifiant), arrêt de tous les threads `StealASpawner-DB*`, `serverThread()` planifié sur le thread principal et ignoré après désactivation. 125 tests unitaires, 19 d'intégration.
+
+### Vérifications avant validation définitive
+
+- CI de `7e542fb` : build ✅, MariaDB 11.8.10 ✅ 19/19, MariaDB 10.11.20 ✅ 19/19, 0 ignoré.
+- TLS désactivé uniquement dans l'infrastructure de test (`src/integrationTest`) ; aucune classe de test dans le JAR ; production en `verify-full` par défaut.
+- **Défaut trouvé** par un nouveau test d'intégration (proxy TCP en mode « trou noir ») : l'arrêt durait 29,5 s (= `socket-timeout-ms`) quand MariaDB cessait de répondre. Dump de threads : `HikariDataSource.close()` → `Connection.abort()` de MariaDB Connector/J attend le verrou du thread SQL bloqué en lecture. Correction : fermeture du pool dans un thread dédié, attente de 5 s maximum. Mesures : requête bloquée 2,0 s, MariaDB muet 7,0 s.
+- Tests ajoutés : 1 unitaire (pool impossible à fermer), 2 d'intégration (requête bloquée, MariaDB muet). Totaux : 126 unitaires, 21 d'intégration. Scénario Paper réel rejoué.
+- Aucun conflit avec `develop` (`70bcd3e`, base de la branche).

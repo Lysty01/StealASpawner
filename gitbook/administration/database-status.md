@@ -64,8 +64,16 @@ When the server stops, the plugin:
 2. stops the monitoring;
 3. lets running operations finish for up to `executor.shutdown-timeout-seconds` (15 s by default);
 4. cancels operations that did not start, and interrupts the ones still running after that delay (logged);
-5. closes every connection.
+5. closes every connection, waiting at most 5 seconds.
 
 ```
 [StealASpawner] Database connections closed.
 ```
+
+The whole shutdown is bounded, even if MariaDB stops answering: with the default settings it takes at most about 30 seconds (health check: `connection-timeout-ms` + 1 s, operations: `shutdown-timeout-seconds` + 1 s, pool: 5 s). If a connection is blocked on a MariaDB server that no longer answers, the plugin logs:
+
+```
+[StealASpawner] The connection pool did not close within 5 s: a connection is blocked on an unresponsive MariaDB server. It is released in the background when pool.socket-timeout-ms expires.
+```
+
+The server stops normally; the blocked connection is released in the background.

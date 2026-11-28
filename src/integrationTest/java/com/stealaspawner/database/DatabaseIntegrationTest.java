@@ -261,6 +261,52 @@ class DatabaseIntegrationTest {
     }
 
     @Test
+    void shutdownIsBoundedWhenAQueryIsBlocked() throws Exception {
+        DatabaseManager manager = manager(database.configWithShutdownTimeout("127.0.0.1", proxy.port(), 1));
+        assertEquals(DatabaseState.READY, manager.start().get(60, TimeUnit.SECONDS));
+        CompletableFuture<Integer> blocked = manager.supplyAsync(connection -> {
+            try (Statement statement = connection.createStatement(); ResultSet rows = statement.executeQuery("SELECT SLEEP(600)")) {
+                rows.next();
+                return rows.getInt(1);
+            }
+        });
+        Thread.sleep(500);
+
+        long start = System.nanoTime();
+        manager.shutdown();
+        long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+
+        // 1 s for running work + 1 s after interruption + HikariCP aborting active connections (at most 10 s).
+        assertTrue(elapsed < 15_000, "shutdown took " + elapsed + " ms with a blocked query");
+        assertEquals(DatabaseState.STOPPED, manager.state());
+        assertThrows(CompletionException.class, () -> blocked.orTimeout(15, TimeUnit.SECONDS).join(),
+                "the blocked query must be aborted, not completed");
+    }
+
+    @Test
+    void shutdownIsBoundedWhenMariaDbStopsAnsweringSilently() throws Exception {
+        DatabaseManager manager = manager(database.configWithShutdownTimeout("127.0.0.1", proxy.port(), 1));
+        assertEquals(DatabaseState.READY, manager.start().get(60, TimeUnit.SECONDS));
+
+        proxy.blackhole();
+        CompletableFuture<Integer> hanging = manager.supplyAsync(connection ->
+                Jdbc.queryOne(connection, "SELECT 1", StatementBinder.NONE, row -> row.getInt(1)).orElseThrow());
+        Thread check = new Thread(manager::runHealthCheck, "it-health-check");
+        check.start();
+        Thread.sleep(500);
+
+        long start = System.nanoTime();
+        manager.shutdown();
+        long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+
+        assertTrue(elapsed < 20_000, "shutdown took " + elapsed + " ms while MariaDB was silent");
+        assertEquals(DatabaseState.STOPPED, manager.state());
+        assertThrows(CompletionException.class, () -> hanging.orTimeout(20, TimeUnit.SECONDS).join());
+        check.join(20_000);
+        assertFalse(check.isAlive(), "the health check must not hang after shutdown");
+    }
+
+    @Test
     void tlsIsNegotiatedWhenTheServerSupportsIt() throws Exception {
         String version = server.serverVersion();
         String[] parts = version.split("[.-]");

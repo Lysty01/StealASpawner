@@ -20,6 +20,7 @@ public final class TcpProxy implements AutoCloseable {
     private final ServerSocket server;
     private final Set<Socket> sockets = ConcurrentHashMap.newKeySet();
     private volatile boolean cut;
+    private volatile boolean blackhole;
     private volatile boolean closed;
 
     public TcpProxy(String targetHost, int targetPort) throws IOException {
@@ -44,6 +45,15 @@ public final class TcpProxy implements AutoCloseable {
 
     public void restore() {
         cut = false;
+        blackhole = false;
+    }
+
+    /**
+     * Silent outage: connections stay open but no byte is delivered any more, and new connections are
+     * accepted but never answered (worst case: reads block until a timeout).
+     */
+    public void blackhole() {
+        blackhole = true;
     }
 
     private void acceptLoop() {
@@ -52,6 +62,10 @@ public final class TcpProxy implements AutoCloseable {
                 Socket client = server.accept();
                 if (cut) {
                     closeQuietly(client);
+                    continue;
+                }
+                if (blackhole) {
+                    sockets.add(client); // held open, never answered
                     continue;
                 }
                 Socket upstream = new Socket(targetHost, targetPort);
@@ -73,6 +87,9 @@ public final class TcpProxy implements AutoCloseable {
             try (InputStream in = from.getInputStream(); OutputStream out = to.getOutputStream()) {
                 int read;
                 while ((read = in.read(buffer)) != -1) {
+                    if (blackhole) {
+                        continue; // drop the bytes
+                    }
                     out.write(buffer, 0, read);
                     out.flush();
                 }

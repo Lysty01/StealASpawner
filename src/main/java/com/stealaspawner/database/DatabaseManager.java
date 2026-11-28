@@ -56,6 +56,7 @@ public final class DatabaseManager implements DatabaseService {
     }
 
     static final int OUTAGE_REMINDER_EVERY = 10;
+    static final long POOL_CLOSE_TIMEOUT_MS = 5_000;
 
     private final DatabaseConfiguration config;
     private final PluginLog log;
@@ -355,18 +356,44 @@ public final class DatabaseManager implements DatabaseService {
                         + report.cancelledQueued() + " queued operation(s) were cancelled without being executed.");
             }
         }
+        ConnectionProvider pool;
         synchronized (lifecycleLock) {
-            ConnectionProvider pool = provider;
-            if (pool != null) {
-                pool.close();
-            }
+            pool = provider;
             provider = null;
             transactions = null;
-            state.set(DatabaseState.STOPPED);
         }
-        if (previous != DatabaseState.DISABLED) {
+        boolean closed = pool == null || closeBounded(pool);
+        state.set(DatabaseState.STOPPED);
+        if (previous != DatabaseState.DISABLED && closed) {
             log.info("Database connections closed.");
         }
+    }
+
+    /**
+     * Closes the pool on a dedicated thread and waits at most {@value #POOL_CLOSE_TIMEOUT_MS} ms.
+     *
+     * <p>MariaDB Connector/J {@code Connection.abort()} waits for the lock held by a thread blocked in a
+     * socket read, so closing a pool whose server stopped answering could otherwise last until
+     * {@code pool.socket-timeout-ms}. The blocked connection is then released in the background, at
+     * the latest when its socket timeout expires, on a daemon thread that never delays the server.</p>
+     *
+     * @return whether the pool was closed in time
+     */
+    private boolean closeBounded(ConnectionProvider pool) {
+        Thread closer = new Thread(pool::close, "StealASpawner-DB-Close");
+        closer.setDaemon(true);
+        closer.start();
+        try {
+            closer.join(POOL_CLOSE_TIMEOUT_MS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (closer.isAlive()) {
+            log.warning("The connection pool did not close within " + POOL_CLOSE_TIMEOUT_MS / 1000 + " s: a connection is blocked on an"
+                    + " unresponsive MariaDB server. It is released in the background when pool.socket-timeout-ms expires.");
+            return false;
+        }
+        return true;
     }
 
     private DatabaseException sanitized(DatabaseException error) {

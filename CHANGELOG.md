@@ -13,8 +13,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 - Package `com.stealaspawner.database` : `DatabaseManager` (cycle de vie asynchrone, 7 états), `DatabaseService` (API asynchrone), `DatabaseExecutor` (threads dédiés, file bornée, refus immédiat en saturation), `TransactionManager` (commit/rollback, pas de rejeu d'un commit incertain, transactions imbriquées refusées), `HikariConnectionProvider`, `MigrationManager` (Flyway sans `clean`, sans `baselineOnMigrate`, validation stricte), `DatabaseHealth`, `DatabaseException`, infrastructure `repository` (`Jdbc`, `RowMapper`, `StatementBinder`, `MetadataRepository`).
 - Migration `V1__initial_schema.sql` : table technique `sas_metadata` uniquement ; historique Flyway `sas_schema_history`.
 - Surveillance périodique : `READY` ⇄ `DEGRADED`, journalisation sans spam, retour à `READY` après un aller-retour réussi, aucune écriture mise en attente ni rejouée.
+- Arrêt borné de bout en bout, y compris quand MariaDB cesse de répondre (fermeture du pool limitée à 5 s).
 - Commande `/sas database status` (permission `stealaspawner.admin.database.status`, défaut `op`, console autorisée), messages `database.status.*`.
-- 78 tests unitaires (125 au total) et 19 tests d'intégration sur MariaDB réelle (Testcontainers ; CI sur MariaDB 11.8.10 et 10.11.20 ; échec si un test est ignoré).
+- 79 tests unitaires (126 au total) et 21 tests d'intégration sur MariaDB réelle (Testcontainers ; CI sur MariaDB 11.8.10 et 10.11.20 ; échec si un test est ignoré).
 - Wiki GitBook : Database Setup, MariaDB Installation, Database Configuration, Database Security, Database Status, Database Troubleshooting, `/sas database status`.
 
 ### Modifié — Phase 1.3
