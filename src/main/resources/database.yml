@@ -1,0 +1,76 @@
+# ---------------------------------------------------------------------------
+#  Steal a Spawner - Database (MariaDB)
+#  Documentation: https://github.com/Lysty01/StealASpawner/blob/develop/gitbook/administration/database-configuration.md
+#
+#  Every setting of this file is applied at STARTUP ONLY. If you change it,
+#  restart the server: /sas reload refuses to apply a different database.yml.
+#
+#  NEVER commit a real password to a public repository. Prefer the
+#  environment variable defined in database.password-env.
+# ---------------------------------------------------------------------------
+
+# Format version of this file. Do not change it.
+config-version: 1
+
+database:
+  # false: the plugin starts without MariaDB and refuses every operation that
+  # needs persistence. No database is simulated.
+  enabled: false
+
+  host: "127.0.0.1"
+  port: 3306
+  # Database (schema) name: letters, digits and _ only.
+  name: "stealaspawner"
+  # Dedicated account for the plugin. The "root" account is refused.
+  username: "stealaspawner"
+
+  # Password priority:
+  #   1. If password-env is not empty, the password is read from that
+  #      environment variable. It MUST be set, otherwise the plugin reports an
+  #      error. The "password" value below is then ignored.
+  #   2. Otherwise "password" is used and must not be empty.
+  password: ""
+  password-env: "SAS_DB_PASSWORD"
+
+  # TLS mode: disable, trust, verify-ca or verify-full (recommended).
+  #   verify-full : encrypted, certificate and host name verified
+  #   verify-ca   : encrypted, certificate verified
+  #   trust       : encrypted, certificate NOT verified
+  #   disable     : not encrypted (only acceptable for a database on the same machine)
+  ssl-mode: "verify-full"
+  # PEM file of the CA that signed the MariaDB certificate, for verify-ca and
+  # verify-full when the certificate is not trusted by Java. Absolute path, or
+  # relative to plugins/StealASpawner. Empty = Java default trust store.
+  ssl-ca-file: ""
+
+# HikariCP connection pool. Times are in milliseconds.
+pool:
+  # 2 to 100. Must be at least executor.threads.
+  maximum-pool-size: 10
+  # 0 to maximum-pool-size.
+  minimum-idle: 2
+  # Maximum wait for a connection (250 to 60000).
+  connection-timeout-ms: 5000
+  # Maximum time to check that a connection is alive (250 to 60000, lower than connection-timeout-ms).
+  validation-timeout-ms: 3000
+  # Idle connections above minimum-idle are closed after this time (0 = never, or 10000 to 86400000).
+  idle-timeout-ms: 600000
+  # Connections are replaced after this time (30000 to 86400000). Keep it a few
+  # minutes below the MariaDB wait_timeout (28800 s by default).
+  max-lifetime-ms: 1800000
+  # Maximum time to wait for MariaDB to answer a query (1000 to 3600000).
+  socket-timeout-ms: 60000
+
+# Dedicated threads for SQL operations (never the server main thread).
+executor:
+  # 1 to 64, and at most pool.maximum-pool-size.
+  threads: 4
+  # Operations waiting for a thread (1 to 100000). When full, new operations
+  # are refused immediately instead of slowing the server down.
+  queue-capacity: 1024
+  # Time given to running operations when the server stops (1 to 60).
+  shutdown-timeout-seconds: 15
+
+health-check:
+  # Delay between two availability checks (5 to 3600).
+  interval-seconds: 30

@@ -141,3 +141,76 @@ Gestionnaire de configuration YAML modulaire : création des fichiers par défau
 - MockBukkit nomme le dossier de données `<nom>-<version>` : test de démarrage invalide adapté.
 - La console Paper n'affiche pas les niveaux inférieurs à INFO : le mode `DEBUG` écrit des lignes `[DEBUG]` au niveau INFO.
 - Quand le plugin est désactivé (configuration invalide au démarrage), Bukkit répond lui-même à `/sas` (« plugin is disabled ») : comportement standard, documenté dans le dépannage.
+
+---
+
+## 2026-11-28 — Phase 1.3 : infrastructure MariaDB
+
+**Branche :** `feature/phase-1.3-database` (depuis `develop`, `70bcd3e`)
+
+### Préparation
+
+- Build de référence : 47 tests, 0 échec.
+- Statut de la phase 1.2 actualisé (validée, PR #4) ; résultats historiques conservés.
+- `gitbook-docs.yaml` : `language: fr` (modifié par GitBook) remis à `en`, valeur autorisée par le schéma officiel. Risque signalé : si la langue est de nouveau changée dans l'interface GitBook, GitBook réécrira le fichier (commit `GITBOOK-SITE`).
+
+### Versions vérifiées (Maven Central, Docker Hub, mariadb.org — 28/11/2026)
+
+HikariCP 7.1.0 · MariaDB Connector/J 4.0.0 (Java 17+) · Flyway 13.13.0 (`flyway-core` sans dépendance obligatoire, `flyway-mysql` contenant `MariaDBDatabaseType`) · Testcontainers 2.0.5 (`org.testcontainers.mariadb.MariaDBContainer`) · images `mariadb:11.8.10` et `mariadb:10.11.20` (LTS).
+
+### Réalisé
+
+- Packaging : `libraries` de Paper (liste générée), vérification du `PluginClassLoader` de Paper (ressources des bibliothèques visibles par ServiceLoader).
+- Configuration `database.yml`, validation, secrets, reload refusé en cas de changement.
+- Package `database` complet, migration V1, commande `/sas database status`.
+- Tests unitaires (73 nouveaux), tests d'intégration (19), job CI d'intégration (matrice 11.8.10 / 10.11.20).
+- 7 pages GitBook créées, 12 mises à jour.
+
+### Vérifications
+
+- `./gradlew clean build` : 120 tests, 0 échec, 0 ignoré ; `checkDocs` OK (37 fichiers, 177 liens, 25 pages, 1 commande, 2 permissions).
+- `./gradlew integrationTest` contre MariaDB 11.8.10 réelle (portable Windows, serveur externe) : 19 exécutés, 0 ignoré, 0 échec.
+- Paper 1.21.11 réel : 10 scénarios validés (désactivée, disponible, injoignable, mauvais identifiants, migrations, redémarrage, coupure, rétablissement, statut, arrêt).
+
+### Problèmes rencontrés
+
+- Ni Docker ni MariaDB sur le poste : MariaDB 11.8.10 portable officielle (checksum vérifié) utilisée en local ; Testcontainers réservé à la CI.
+- Le dossier temporaire avait été vidé : Paper 1.21.11 build 132 re-téléchargé (checksum vérifié).
+- `ignoreMigrationPatterns()` ambigu en Java (surcharges varargs) : `new String[0]`.
+- Message Flyway sur plusieurs lignes : le détail (checksum) était perdu ; résumé sur une ligne.
+- Test de saturation involontaire (300 opérations pour une file de 256) : comportement correct (`OVERLOADED`), test ramené sous la capacité.
+- Avertissement MariaDB « Name 'pk_sas_metadata' ignored for PRIMARY key » : nom de contrainte retiré de la V1 (jamais appliquée hors bases de test).
+- Latence « unknown » juste après le démarrage : mesurée dès la requête de version ; affichage « < 1 ms ».
+
+### Correctif CI (PR #5)
+
+- Job `Tests d'intégration MariaDB 10.11.20` en échec, build et job 11.8.10 verts. Log : `Trying to connect with ssl, but ssl not enabled in the server` lors du contrôle de démarrage Testcontainers (`initializationError`, aucun test exécuté).
+- Cause : MariaDB Connector/J 4 active TLS par défaut ; MariaDB 10.11 n'a pas TLS configuré d'origine.
+- Correction : `withUrlParam("sslMode", "disable")` sur le conteneur de test. Le plugin est inchangé : `verify-full` refuse volontairement un serveur sans TLS. Cas documenté dans GitBook (configuration et dépannage).
+- Vérification locale : 120 tests unitaires, 19 tests d'intégration (MariaDB 11.8.10), `checkDocs` OK. Le passage sur 10.11 n'est vérifiable qu'en CI (pas de Docker local).
+
+### CI verte et revue ciblée
+
+- CI sur `2588bb5` : build ✅, intégration MariaDB 11.8.10 ✅ (19/19), MariaDB 10.11.20 ✅ (19/19), 0 test ignoré. Correction automatique : 1 tentative sur 3.
+- Revue des points d'attention (Flyway sur Paper, transactions, reconnexion, thread principal, fermeture, identifiants) :
+  - **Défaut corrigé** : MariaDB Connector/J découpe les options de l'URL sur `&` ; un chemin `ssl-ca-file` contenant `&` était tronqué silencieusement. Il est désormais refusé par la validation (les espaces sont transmis intacts, vérifié avec le parseur du pilote).
+  - **Défaut corrigé** : l'arrêt n'attendait pas la fin du thread de surveillance ; attente bornée ajoutée.
+  - Tests ajoutés : chemin de CA (`&`, espaces, URL sans identifiant), arrêt de tous les threads `StealASpawner-DB*`, `serverThread()` planifié sur le thread principal et ignoré après désactivation. 125 tests unitaires, 19 d'intégration.
+
+### Vérifications avant validation définitive
+
+- CI de `7e542fb` : build ✅, MariaDB 11.8.10 ✅ 19/19, MariaDB 10.11.20 ✅ 19/19, 0 ignoré.
+- TLS désactivé uniquement dans l'infrastructure de test (`src/integrationTest`) ; aucune classe de test dans le JAR ; production en `verify-full` par défaut.
+- **Défaut trouvé** par un nouveau test d'intégration (proxy TCP en mode « trou noir ») : l'arrêt durait 29,5 s (= `socket-timeout-ms`) quand MariaDB cessait de répondre. Dump de threads : `HikariDataSource.close()` → `Connection.abort()` de MariaDB Connector/J attend le verrou du thread SQL bloqué en lecture. Correction : fermeture du pool dans un thread dédié, attente de 5 s maximum. Mesures : requête bloquée 2,0 s, MariaDB muet 7,0 s.
+- Tests ajoutés : 1 unitaire (pool impossible à fermer), 2 d'intégration (requête bloquée, MariaDB muet). Totaux : 126 unitaires, 21 d'intégration. Scénario Paper réel rejoué.
+- Aucun conflit avec `develop` (`70bcd3e`, base de la branche).
+
+### Vérifications finales (avant fusion)
+
+Vérification locale sur MariaDB réelle, avec un test temporaire non commité (MariaDB muet pendant une opération, puis seconde instance sur la même base) :
+- juste après l'arrêt (7,0 s) : restent `StealASpawner-DB-2` et `StealASpawner-DB-Close`, tous deux démons, qui n'empêchent pas l'arrêt de la JVM ;
+- libération complète environ 30 s après le début de la lecture bloquée (`socket-timeout-ms`), puis plus aucun thread ;
+- l'opération interrompue se termine en `FAILED` (`CONNECTION_FAILED`), jamais en succès ;
+- une seconde instance démarrée pendant la libération est `READY`, lit et écrit normalement, sans avertissement.
+
+Aucun défaut de code. Documentation précisée : délai d'arrêt du plugin et délai de libération complète (GitBook, *Database Status*).

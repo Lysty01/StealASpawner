@@ -17,6 +17,7 @@ public record ConfigurationSnapshot(
         Logging logging,
         Diagnostics diagnostics,
         Map<MessageKey, String> messages,
+        DatabaseConfiguration database,
         Instant loadedAt) {
 
     /** {@code config.yml > general}. */
@@ -42,6 +43,7 @@ public record ConfigurationSnapshot(
         Objects.requireNonNull(general, "general");
         Objects.requireNonNull(logging, "logging");
         Objects.requireNonNull(diagnostics, "diagnostics");
+        Objects.requireNonNull(database, "database");
         Objects.requireNonNull(loadedAt, "loadedAt");
         EnumMap<MessageKey, String> copy = new EnumMap<>(MessageKey.class);
         copy.putAll(Objects.requireNonNull(messages, "messages"));

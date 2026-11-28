@@ -7,13 +7,20 @@ authors: [Lysty01]
 website: https://github.com/Lysty01/StealASpawner
 softdepend: [LuckPerms, Oraxen]
 
+# Downloaded by Paper at startup (generated from build.gradle.kts).
+libraries:
+${libraries}
+
 commands:
   stealaspawner:
     description: Steal a Spawner administration command.
-    usage: /<command> reload
+    usage: /<command> <reload|database status>
     aliases: [sas]
 
 permissions:
   stealaspawner.admin.reload:
     description: Allows reloading the plugin configuration with /sas reload.
+    default: op
+  stealaspawner.admin.database.status:
+    description: Allows viewing the database status with /sas database status.
     default: op

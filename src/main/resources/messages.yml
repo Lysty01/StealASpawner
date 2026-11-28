@@ -19,12 +19,13 @@ plugin:
   enabled: "StealASpawner <version> enabled."
 
 command:
-  # /sas without arguments. Placeholders: <label>
-  usage: "<gray>Usage: <white>/<label> reload</white>"
+  # /sas without arguments. Placeholders: <usage> (the sub-commands the sender
+  # may use, for example "/sas reload | /sas database status"), <label>
+  usage: "<gray>Usage: <white><usage></white>"
   # The sender lacks the required permission.
   no-permission: "<red>You don't have permission to use this command."
-  # Unknown sub-command. Placeholders: <subcommand>, <label>
-  unknown-subcommand: "<red>Unknown subcommand: <white><subcommand></white>. <gray>Usage: <white>/<label> reload</white>"
+  # Unknown sub-command. Placeholders: <subcommand>, <usage>, <label>
+  unknown-subcommand: "<red>Unknown subcommand: <white><subcommand></white>. <gray>Usage: <white><usage></white>"
   # Too many or wrong arguments. Placeholders: <usage>
   invalid-syntax: "<red>Invalid syntax. <gray>Usage: <white><usage></white>"
 
@@ -37,3 +38,26 @@ reload:
 error:
   # Unexpected error. Technical details are written to the server console only.
   internal: "<red>An internal error occurred. <gray>See the server console for details."
+
+# /sas database status - one message per line. Values are filled by the plugin.
+database:
+  status:
+    header: "<gradient:#c084fc:#7c3aed>Database status</gradient>"
+    # Shown when database.enabled is false in database.yml.
+    disabled: "<yellow>The database is disabled in database.yml: no data is saved."
+    # Placeholders: <state> (DISABLED, INITIALIZING, READY, DEGRADED, FAILED, SHUTTING_DOWN, STOPPED), <availability>
+    state: "<gray>State: <white><state></white> <dark_gray>-</dark_gray> <white><availability></white>"
+    # Placeholders: <version>
+    server: "<gray>MariaDB version: <white><version>"
+    # Placeholders: <schema-version>, <migrations>
+    migrations: "<gray>Schema version: <white><schema-version></white> <dark_gray>-</dark_gray> <gray><migrations>"
+    # Placeholders: <active>, <idle>, <total>, <max>
+    pool: "<gray>Connections: <white><active></white> active, <white><idle></white> idle, <white><total></white> open, <white><max></white> max"
+    # Placeholders: <pending>, <capacity>
+    queue: "<gray>Pending SQL tasks: <white><pending></white> / <capacity>"
+    # Placeholders: <time>, <result>
+    last-check: "<gray>Last availability check: <white><time></white> <dark_gray>-</dark_gray> <white><result></white>"
+    # Placeholders: <latency>
+    latency: "<gray>Latency of the last successful check: <white><latency>"
+    # Placeholders: <error> (never contains a password)
+    error: "<gray>Last error: <red><error>"

@@ -3,6 +3,7 @@ package com.stealaspawner.config;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Validates parsed configuration files and builds a {@link ConfigurationSnapshot}.
@@ -47,7 +49,19 @@ public final class ConfigValidator {
         }
     }
 
+    /** Validation without environment variables, relative to the current directory (tests). */
     public Result validate(Map<ConfigFile, YamlConfiguration> files, Map<ConfigFile, YamlConfiguration> defaults, Instant now) {
+        return validate(files, defaults, now, name -> null, Path.of("."));
+    }
+
+    /**
+     * @param environment lookup of environment variables (database password)
+     * @param dataFolder  plugin folder, used to resolve relative file paths
+     */
+    public Result validate(Map<ConfigFile, YamlConfiguration> files, Map<ConfigFile, YamlConfiguration> defaults, Instant now,
+                           Function<String, String> environment, Path dataFolder) {
+        Objects.requireNonNull(environment, "environment");
+        Objects.requireNonNull(dataFolder, "dataFolder");
         Objects.requireNonNull(files, "files");
         Objects.requireNonNull(defaults, "defaults");
         Context ctx = new Context();
@@ -91,6 +105,10 @@ public final class ConfigValidator {
             }
         }
 
+        // database.yml
+        DatabaseConfiguration database = DatabaseConfigValidator.validate(ctx, files.get(ConfigFile.DATABASE),
+                defaults.get(ConfigFile.DATABASE), environment, dataFolder);
+
         if (!ctx.errors.isEmpty()) {
             return new Result(null, ctx.errors, ctx.warnings);
         }
@@ -99,6 +117,7 @@ public final class ConfigValidator {
                 new ConfigurationSnapshot.Logging(level),
                 new ConfigurationSnapshot.Diagnostics(startupSummary),
                 messages,
+                database,
                 now);
         return new Result(snapshot, ctx.errors, ctx.warnings);
     }
@@ -132,7 +151,7 @@ public final class ConfigValidator {
         }
     }
 
-    private static void checkSection(Context ctx, ConfigFile file, YamlConfiguration yaml, String path) {
+    static void checkSection(Context ctx, ConfigFile file, YamlConfiguration yaml, String path) {
         Object value = yaml.get(path);
         if (value != null && !(value instanceof ConfigurationSection)) {
             ctx.error(file, path, "wrong value type", "section", describe(value));
@@ -160,7 +179,7 @@ public final class ConfigValidator {
         return text.trim();
     }
 
-    private static String optionalString(Context ctx, ConfigFile file, YamlConfiguration yaml, YamlConfiguration defaults, String path) {
+    static String optionalString(Context ctx, ConfigFile file, YamlConfiguration yaml, YamlConfiguration defaults, String path) {
         if (ctx.underInvalidSection(path)) {
             return null;
         }
@@ -177,7 +196,7 @@ public final class ConfigValidator {
         return text;
     }
 
-    private static Boolean optionalBoolean(Context ctx, ConfigFile file, YamlConfiguration yaml, YamlConfiguration defaults, String path) {
+    static Boolean optionalBoolean(Context ctx, ConfigFile file, YamlConfiguration yaml, YamlConfiguration defaults, String path) {
         if (ctx.underInvalidSection(path)) {
             return null;
         }
@@ -250,7 +269,7 @@ public final class ConfigValidator {
         return value + " (" + value.getClass().getSimpleName() + ")";
     }
 
-    private static final class Context {
+    static final class Context {
         private final List<ConfigIssue> errors = new ArrayList<>();
         private final List<ConfigIssue> warnings = new ArrayList<>();
         private final Set<String> invalidSections = new HashSet<>();

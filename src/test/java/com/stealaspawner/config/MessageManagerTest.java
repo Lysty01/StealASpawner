@@ -124,7 +124,7 @@ class MessageManagerTest {
         ConfigurationSnapshot current = ref.get();
         Map<MessageKey, String> changed = new EnumMap<>(current.messages());
         changed.put(MessageKey.COMMAND_NO_PERMISSION, "Denied.");
-        ref.set(new ConfigurationSnapshot(current.general(), current.logging(), current.diagnostics(), changed, current.loadedAt()));
+        ref.set(new ConfigurationSnapshot(current.general(), current.logging(), current.diagnostics(), changed, current.database(), current.loadedAt()));
 
         assertEquals("Denied.", PLAIN.serialize(manager.render(MessageKey.COMMAND_NO_PERMISSION)));
     }

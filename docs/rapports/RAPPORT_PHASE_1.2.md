@@ -7,8 +7,8 @@
 | **Date** | 23/11/2026 |
 | **Version** | `0.1.0-SNAPSHOT` (inchangée, aucune release) |
 | **Branche** | `feature/phase-1.2-config` (depuis `develop`, `e3e100e`) |
-| **Pull Request** | [#4](https://github.com/Lysty01/StealASpawner/pull/4) vers `develop` (non fusionnée) |
-| **Statut** | ✅ Terminée — ⏳ en attente de validation |
+| **Pull Request** | [#4](https://github.com/Lysty01/StealASpawner/pull/4) vers `develop` — fusionnée |
+| **Statut** | ✅ Terminée — ✅ validée et fusionnée dans `develop` via la PR #4 (commit de fusion `70bcd3e`, 3 checks CI réussis) |
 
 ---
 
@@ -282,7 +282,7 @@ Le build et les tests ont été vérifiés à l'état de chaque commit de code.
 | Titre | `feat: Phase 1.2 - YAML configuration management` |
 | Lien | [#4](https://github.com/Lysty01/StealASpawner/pull/4) |
 | CI GitHub Actions | Workflow *Build & Test* (compilation, 47 tests, `checkDocs`) exécuté sur la PR |
-| Fusion | ❌ Non fusionnée : en attente de validation |
+| Fusion | ✅ Fusionnée dans `develop` (`70bcd3e`) après validation du responsable du projet ; CI : 3 checks réussis |
 
 ## 15. Éléments restant à valider
 

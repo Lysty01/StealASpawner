@@ -16,7 +16,8 @@ plugins/StealASpawner/
 ├── messages.yml     Player and console messages
 ├── spawners.yml     Reserved for spawners (no setting yet)
 ├── economy.yml      Reserved for the economy (no setting yet)
-└── collectors.yml   Reserved for collectors (no setting yet)
+├── collectors.yml   Reserved for collectors (no setting yet)
+└── database.yml     MariaDB connection (applied at startup only)
 ```
 
 | File | Status | Page |
@@ -24,6 +25,7 @@ plugins/StealASpawner/
 | `config.yml` | ✅ Available | This page |
 | `messages.yml` | ✅ Available | [Messages](messages.md) |
 | `spawners.yml`, `economy.yml`, `collectors.yml` | 🛠️ Reserved — contain no gameplay setting | [Reserved Files](reserved-files.md) |
+| `database.yml` | ✅ Available — applied at startup only | [Database Configuration](database-configuration.md) |
 
 All files are UTF-8 YAML. Every file starts with `config-version: 1`: this is the format version of the file. **Do not change it.**
 
@@ -35,6 +37,7 @@ All files are UTF-8 YAML. Every file starts with `config-version: 1`: this is th
 4. If there is any error:
    * **at startup**, the plugin refuses to start and disables itself, so it never runs with a broken configuration;
    * **on reload**, the previous configuration stays active (see [`/sas reload`](../commands/sas-reload.md)).
+5. `database.yml` is only applied at startup: a reload that changes it is rejected (see [Database Configuration](database-configuration.md#reload-and-restart)).
 
 Every problem is written to the server console with the file, the path, the reason, the expected value and the actual value:
 
@@ -119,7 +122,7 @@ Controls what Steal a Spawner writes to the server console.
 When `true`, a one-line summary is logged after startup and after each successful reload:
 
 ```
-[StealASpawner] Configuration loaded: 5 files, language=en, log level=INFO (4 ms).
+[StealASpawner] Configuration loaded: 6 files, language=en, log level=INFO, database=disabled (4 ms).
 ```
 
 ## Examples

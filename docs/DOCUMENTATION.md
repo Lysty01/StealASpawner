@@ -83,3 +83,7 @@ Le thème ne se règle pas dans le Markdown. Réglages souhaités dans *Customiz
 | Mode | Sombre par défaut |
 | Couleur principale | Violet (par exemple `#8B5CF6`) |
 | Style | Minecraft premium : logo et favicon pixel-art, police lisible pour le texte |
+
+## Tests d'intégration
+
+Toute évolution du package `database` ou d'une migration doit être couverte par les tests d'intégration MariaDB (`./gradlew integrationTest`, voir `src/integrationTest/README.md`). La CI les exécute sur MariaDB 11.8 et 10.11 ; un test ignoré fait échouer la tâche.

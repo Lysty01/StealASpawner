@@ -80,6 +80,10 @@ The line and column in the error point where the YAML parser gave up; the real m
 * **At startup**: restart the server.
 * **While running**: run [`/sas reload`](../commands/sas-reload.md). If it fails, the previous configuration is still active and the errors are in the console.
 
+## Database problems
+
+See [Database Troubleshooting](database-troubleshooting.md).
+
 ## Reporting a bug
 
 Open an issue on the [GitHub repository](https://github.com/Lysty01/StealASpawner/issues) with your Paper version, Java version, plugin version, the full startup log and the configuration files involved.

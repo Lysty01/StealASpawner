@@ -11,8 +11,9 @@ The main command is `/stealaspawner`, with the shorter alias `/sas`. Both work e
 | Command | Audience | Description | Permission | Since |
 |---|---|---|---|---|
 | [`/sas reload`](sas-reload.md) | 🔴 Admin | Reloads the configuration files without restarting | `stealaspawner.admin.reload` | 0.1.0-SNAPSHOT |
+| [`/sas database status`](sas-database-status.md) | 🔴 Admin | Shows the state of the database, the connection pool and the migrations | `stealaspawner.admin.database.status` | 0.1.0-SNAPSHOT |
 
-`/sas` without arguments shows the usage to senders who can use a sub-command, and the *no permission* message to everyone else.
+`/sas` without arguments shows the sub-commands the sender is allowed to use, and the *no permission* message to senders who cannot use any.
 
 {% hint style="info" %}
 Only commands that are implemented are listed here. Player commands for spawners, the economy, collectors and raiding will be added when those features are released.

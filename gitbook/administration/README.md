@@ -14,17 +14,18 @@ description: Run, configure, update and troubleshoot Steal a Spawner on your ser
 | [Messages](messages.md) | Every message of `messages.yml`, placeholders and formatting |
 | [Reserved Files](reserved-files.md) | `spawners.yml`, `economy.yml`, `collectors.yml` |
 | [Troubleshooting](troubleshooting.md) | Startup problems and every configuration error |
+| [Database Setup](database-setup.md) | MariaDB: installation, configuration, security, status, troubleshooting |
 
 ## Current behaviour (`0.1.0-SNAPSHOT`)
 
 | Topic | Behaviour |
 |---|---|
-| Configuration | 5 YAML files in `plugins/StealASpawner/`, created on first start — see [Configuration](configuration.md) |
+| Configuration | 6 YAML files in `plugins/StealASpawner/`, created on first start — see [Configuration](configuration.md) |
 | Reload | [`/sas reload`](../commands/sas-reload.md), applied only if every file is valid |
 | Invalid configuration at startup | The plugin refuses to start and disables itself; the files are left untouched |
-| Database | None (data storage is 🛠️ Planned) |
-| Commands | [`/sas reload`](../commands/sas-reload.md) |
-| Permissions | [`stealaspawner.admin.reload`](../permissions/README.md) |
+| Database | MariaDB infrastructure, **disabled by default**; no gameplay data stored yet — see [Database Setup](database-setup.md) |
+| Commands | [`/sas reload`](../commands/sas-reload.md), [`/sas database status`](../commands/sas-database-status.md) |
+| Permissions | `stealaspawner.admin.reload`, `stealaspawner.admin.database.status` — see [Permissions & Ranks](../permissions/README.md) |
 | Gameplay | None yet — see [Feature Status](../getting-started/feature-status.md) |
 
 ### Console messages
@@ -38,7 +39,9 @@ At startup (first start shown — the `Created default` lines only appear when a
 [StealASpawner] Created default spawners.yml
 [StealASpawner] Created default economy.yml
 [StealASpawner] Created default collectors.yml
-[StealASpawner] Configuration loaded: 5 files, language=en, log level=INFO (12 ms).
+[StealASpawner] Created default database.yml
+[StealASpawner] Configuration loaded: 6 files, language=en, log level=INFO, database=disabled (12 ms).
+[StealASpawner] Database disabled (database.enabled: false). Features that need persistence are unavailable.
 [StealASpawner] StealASpawner 0.1.0-SNAPSHOT enabled.
 ```
 
@@ -46,6 +49,7 @@ At shutdown:
 
 ```
 [StealASpawner] Disabling StealASpawner v0.1.0-SNAPSHOT
+[StealASpawner] Database connections closed.        (only when the database is enabled)
 [StealASpawner] StealASpawner disabled.
 ```
 
@@ -70,7 +74,7 @@ Do not use `/reload` or plugin managers to update Steal a Spawner. Always restar
 
 ## Performance
 
-The plugin is designed for around **400 concurrent players**. Version `0.1.0-SNAPSHOT` runs no repeating task. Configuration files are only read at startup and on `/sas reload`; reading the five small files takes a few milliseconds.
+The plugin is designed for around **400 concurrent players**. Configuration files are only read at startup and on `/sas reload`. When the database is enabled, SQL runs on dedicated threads (never the server main thread), through one shared connection pool, with a bounded queue; one background check runs every `health-check.interval-seconds`. The 400-player target has **not** been validated by load tests yet.
 
 ## Reporting a bug
 

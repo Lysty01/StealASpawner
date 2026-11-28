@@ -10,6 +10,21 @@ All notable changes for players and server owners. The full technical changelog 
 
 *Development version.*
 
+### Phase 1.3 — MariaDB database
+
+#### Added
+
+* **MariaDB database infrastructure**: shared HikariCP connection pool, versioned schema migrations (Flyway), dedicated SQL threads with a bounded queue, transactions, availability monitoring with automatic detection of connection loss and recovery. See [Database Setup](../administration/database-setup.md).
+* **`database.yml`**, disabled by default. Password from an environment variable (recommended) or the file; TLS (`verify-full` by default); the `root` account is refused. Settings apply at startup only. See [Database Configuration](../administration/database-configuration.md).
+* **`/sas database status`** with the permission `stealaspawner.admin.database.status` (default: operators). See [/sas database status](../commands/sas-database-status.md).
+* Tables `sas_schema_history` and `sas_metadata`. No gameplay data is stored yet.
+
+#### Changed
+
+* `/sas reload` also checks `database.yml` and rejects a reload that changes it (restart required).
+* `/sas` usage messages list every sub-command the sender may use (new `<usage>` placeholder in `command.usage` and `command.unknown-subcommand`).
+* Paper downloads the database libraries on the first start (Internet access to Maven Central required once).
+
 ### Phase 1.2 — Configuration
 
 #### Added
