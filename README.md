@@ -2,7 +2,7 @@
 
 Plugin Minecraft **Paper 1.21.11** pour le mini-jeu *Steal a Spawner* : chaque joueur fait produire des spawners dans sa base, accumule de l'argent… et peut aller voler les spawners, l'argent et les collecteurs des autres.
 
-> **Statut : phase 1.1 — initialisation.** Le plugin démarre et s'arrête proprement, aucune fonctionnalité de jeu n'est encore implémentée. Voir la [roadmap](docs/ROADMAP.md).
+> **Statut : phase 1.3 — infrastructure MariaDB.** Configuration YAML validée, commandes d’administration et infrastructure de persistance MariaDB (désactivée par défaut). Aucune fonctionnalité de jeu n’est encore implémentée. Voir la [roadmap](docs/ROADMAP.md).
 
 ## Caractéristiques techniques
 
@@ -13,7 +13,8 @@ Plugin Minecraft **Paper 1.21.11** pour le mini-jeu *Steal a Spawner* : chaque j
 | Build | Gradle 9.9.2 (wrapper), Kotlin DSL |
 | Package | `com.stealaspawner` |
 | Version | `0.1.0-SNAPSHOT` |
-| Tests | JUnit 6 + MockBukkit |
+| Base de données | MariaDB 10.11+ (11.8 LTS recommandée) — HikariCP 7.1.0, MariaDB Connector/J 4.0.0, Flyway 13.13.0, téléchargés par Paper (`libraries`) |
+| Tests | JUnit 6 + MockBukkit (unitaires), Testcontainers 2.0.5 + MariaDB réelle (intégration) |
 
 ## Compiler
 
@@ -24,7 +25,15 @@ Prérequis : un JDK 21 (par exemple Eclipse Temurin 21).
 gradlew.bat build        # Windows
 ```
 
-Le plugin est généré dans `build/libs/StealASpawner-<version>.jar`. Copiez-le dans le dossier `plugins/` d'un serveur Paper 1.21.11.
+Le plugin est généré dans `build/libs/StealASpawner-<version>.jar`. Copiez-le dans le dossier `plugins/` d'un serveur Paper 1.21.11. Les bibliothèques de base de données ne sont pas embarquées : Paper les télécharge au premier démarrage.
+
+### Tests d’intégration MariaDB
+
+```bash
+./gradlew integrationTest
+```
+
+Ils nécessitent Docker (Testcontainers) ou un serveur MariaDB jetable (voir [src/integrationTest/README.md](src/integrationTest/README.md)). La CI GitHub Actions les exécute sur MariaDB 11.8 et 10.11 à chaque Pull Request.
 
 ## Documentation
 

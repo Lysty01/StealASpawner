@@ -141,3 +141,43 @@ Gestionnaire de configuration YAML modulaire : création des fichiers par défau
 - MockBukkit nomme le dossier de données `<nom>-<version>` : test de démarrage invalide adapté.
 - La console Paper n'affiche pas les niveaux inférieurs à INFO : le mode `DEBUG` écrit des lignes `[DEBUG]` au niveau INFO.
 - Quand le plugin est désactivé (configuration invalide au démarrage), Bukkit répond lui-même à `/sas` (« plugin is disabled ») : comportement standard, documenté dans le dépannage.
+
+---
+
+## 2026-11-28 — Phase 1.3 : infrastructure MariaDB
+
+**Branche :** `feature/phase-1.3-database` (depuis `develop`, `70bcd3e`)
+
+### Préparation
+
+- Build de référence : 47 tests, 0 échec.
+- Statut de la phase 1.2 actualisé (validée, PR #4) ; résultats historiques conservés.
+- `gitbook-docs.yaml` : `language: fr` (modifié par GitBook) remis à `en`, valeur autorisée par le schéma officiel. Risque signalé : si la langue est de nouveau changée dans l'interface GitBook, GitBook réécrira le fichier (commit `GITBOOK-SITE`).
+
+### Versions vérifiées (Maven Central, Docker Hub, mariadb.org — 28/11/2026)
+
+HikariCP 7.1.0 · MariaDB Connector/J 4.0.0 (Java 17+) · Flyway 13.13.0 (`flyway-core` sans dépendance obligatoire, `flyway-mysql` contenant `MariaDBDatabaseType`) · Testcontainers 2.0.5 (`org.testcontainers.mariadb.MariaDBContainer`) · images `mariadb:11.8.10` et `mariadb:10.11.20` (LTS).
+
+### Réalisé
+
+- Packaging : `libraries` de Paper (liste générée), vérification du `PluginClassLoader` de Paper (ressources des bibliothèques visibles par ServiceLoader).
+- Configuration `database.yml`, validation, secrets, reload refusé en cas de changement.
+- Package `database` complet, migration V1, commande `/sas database status`.
+- Tests unitaires (73 nouveaux), tests d'intégration (19), job CI d'intégration (matrice 11.8.10 / 10.11.20).
+- 7 pages GitBook créées, 12 mises à jour.
+
+### Vérifications
+
+- `./gradlew clean build` : 120 tests, 0 échec, 0 ignoré ; `checkDocs` OK (37 fichiers, 177 liens, 25 pages, 1 commande, 2 permissions).
+- `./gradlew integrationTest` contre MariaDB 11.8.10 réelle (portable Windows, serveur externe) : 19 exécutés, 0 ignoré, 0 échec.
+- Paper 1.21.11 réel : 10 scénarios validés (désactivée, disponible, injoignable, mauvais identifiants, migrations, redémarrage, coupure, rétablissement, statut, arrêt).
+
+### Problèmes rencontrés
+
+- Ni Docker ni MariaDB sur le poste : MariaDB 11.8.10 portable officielle (checksum vérifié) utilisée en local ; Testcontainers réservé à la CI.
+- Le dossier temporaire avait été vidé : Paper 1.21.11 build 132 re-téléchargé (checksum vérifié).
+- `ignoreMigrationPatterns()` ambigu en Java (surcharges varargs) : `new String[0]`.
+- Message Flyway sur plusieurs lignes : le détail (checksum) était perdu ; résumé sur une ligne.
+- Test de saturation involontaire (300 opérations pour une file de 256) : comportement correct (`OVERLOADED`), test ramené sous la capacité.
+- Avertissement MariaDB « Name 'pk_sas_metadata' ignored for PRIMARY key » : nom de contrainte retiré de la V1 (jamais appliquée hors bases de test).
+- Latence « unknown » juste après le démarrage : mesurée dès la requête de version ; affichage « < 1 ms ».
