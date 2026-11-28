@@ -29,6 +29,8 @@ public final class FakeConnectionProvider implements ConnectionProvider {
     public volatile boolean failOnRollback;
     public volatile boolean failOnResetAutoCommit;
     public volatile boolean invalid;
+    /** Number of next connections that are lent already broken (stale after an outage). */
+    public final AtomicInteger staleNext = new AtomicInteger();
 
     @Override
     public Connection getConnection() throws SQLException {
@@ -40,6 +42,7 @@ public final class FakeConnectionProvider implements ConnectionProvider {
         }
         borrowed.incrementAndGet();
         open.incrementAndGet();
+        boolean stale = staleNext.getAndUpdate(n -> n > 0 ? n - 1 : 0) > 0;
         boolean[] autoCommit = {true};
         boolean[] isClosed = {false};
         return (Connection) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{Connection.class},
@@ -75,7 +78,7 @@ public final class FakeConnectionProvider implements ConnectionProvider {
                         rollbacks.incrementAndGet();
                         yield null;
                     }
-                    case "isValid" -> !invalid;
+                    case "isValid" -> !invalid && !stale;
                     case "hashCode" -> System.identityHashCode(proxy);
                     case "equals" -> proxy == args[0];
                     case "toString" -> "FakeConnection";

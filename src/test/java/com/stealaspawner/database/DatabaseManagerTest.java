@@ -196,6 +196,35 @@ class DatabaseManagerTest {
     }
 
     @Test
+    void staleConnectionAfterAnOutageIsEvictedAndASingleCheckRestoresReady() throws Exception {
+        newManager(TestDatabaseConfigs.enabled(), workingFactory(), migrations());
+        manager.start().get(5, TimeUnit.SECONDS);
+        provider.failOnGetConnection = true;
+        manager.runHealthCheck();
+        assertEquals(DatabaseState.DEGRADED, manager.state());
+
+        provider.failOnGetConnection = false;
+        provider.staleNext.set(1);   // the pool first lends a connection broken during the outage
+        manager.runHealthCheck();
+
+        assertEquals(DatabaseState.READY, manager.state());
+        assertEquals(1, provider.evicted.get(), "the stale connection must be evicted, not returned to the pool");
+        assertEquals(0, provider.open.get());
+    }
+
+    @Test
+    void invalidConnectionsAreEvictedAndTheCheckFailsWhenMariaDbStillDoesNotAnswer() throws Exception {
+        newManager(TestDatabaseConfigs.enabled(), workingFactory(), migrations());
+        manager.start().get(5, TimeUnit.SECONDS);
+
+        provider.invalid = true;
+        manager.runHealthCheck();
+
+        assertEquals(DatabaseState.DEGRADED, manager.state());
+        assertEquals(2, provider.evicted.get(), "one retry with a fresh connection, both evicted");
+    }
+
+    @Test
     void outageIsLoggedOnceThenRemindedPeriodically() throws Exception {
         newManager(TestDatabaseConfigs.enabled(), workingFactory(), migrations());
         manager.start().get(5, TimeUnit.SECONDS);

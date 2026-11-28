@@ -195,13 +195,26 @@ public final class DatabaseManager implements DatabaseService {
         }
         long start = System.nanoTime();
         int timeoutSeconds = (int) Math.max(1, (config.pool().validationTimeoutMs() + 999) / 1000);
-        try (Connection connection = pool.getConnection()) {
-            if (!connection.isValid(timeoutSeconds)) {
+        try {
+            // A connection that went stale during an outage can be lent without revalidation: evict it and
+            // retry once with a fresh one, so that a recovered MariaDB is recognised by a single check.
+            if (!validate(pool, timeoutSeconds) && !validate(pool, timeoutSeconds)) {
                 throw new SQLException("MariaDB did not answer the validation request in time", "08S01");
             }
             onCheckSucceeded(Duration.ofNanos(System.nanoTime() - start));
         } catch (SQLException | RuntimeException error) {
             onConnectionFailure(error);
+        }
+    }
+
+    /** Validates one pooled connection; an invalid connection is evicted from the pool. */
+    private static boolean validate(ConnectionProvider pool, int timeoutSeconds) throws SQLException {
+        try (Connection connection = pool.getConnection()) {
+            if (connection.isValid(timeoutSeconds)) {
+                return true;
+            }
+            pool.evict(connection);
+            return false;
         }
     }
 
