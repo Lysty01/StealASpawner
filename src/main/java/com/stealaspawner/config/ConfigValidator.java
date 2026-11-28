@@ -1,5 +1,6 @@
 package com.stealaspawner.config;
 
+import com.stealaspawner.logging.LogLevel;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 

@@ -80,6 +80,10 @@ The line and column in the error point where the YAML parser gave up; the real m
 * **At startup**: restart the server.
 * **While running**: run [`/sas reload`](../commands/sas-reload.md). If it fails, the previous configuration is still active and the errors are in the console.
 
+## Unavailable services
+
+See [Lifecycle & Availability](lifecycle.md#troubleshooting-unavailable-services).
+
 ## Database problems
 
 See [Database Troubleshooting](database-troubleshooting.md).

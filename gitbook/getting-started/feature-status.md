@@ -4,7 +4,7 @@ description: What is available in the current version and what is planned.
 
 # Feature Status
 
-**Current version:** `0.1.0-SNAPSHOT` (development, phase 1.3)
+**Current version:** `0.1.0-SNAPSHOT` (development, phase 1.4)
 
 ## Available
 
@@ -18,6 +18,7 @@ description: What is available in the current version and what is planned.
 | Permission `stealaspawner.admin.reload` | ✅ Available | 0.1.0 (phase 1.2) | [Permissions & Ranks](../permissions/README.md) |
 | MariaDB database infrastructure (connection pool, migrations, monitoring), disabled by default | ✅ Available | 0.1.0 (phase 1.3) | [Database Setup](../administration/database-setup.md) |
 | `/sas database status` and permission `stealaspawner.admin.database.status` | ✅ Available | 0.1.0 (phase 1.3) | [/sas database status](../commands/sas-database-status.md) |
+| Ordered startup and shutdown of the internal services, readiness levels | ✅ Available | 0.1.0 (phase 1.4) | [Lifecycle & Availability](../administration/lifecycle.md) |
 
 ## Planned
 

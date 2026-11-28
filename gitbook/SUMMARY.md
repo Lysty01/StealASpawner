@@ -26,6 +26,7 @@
 ## Server Owners
 
 * [Administration](administration/README.md)
+  * [Lifecycle & Availability](administration/lifecycle.md)
   * [Configuration](administration/configuration.md)
   * [Messages](administration/messages.md)
   * [Reserved Files](administration/reserved-files.md)

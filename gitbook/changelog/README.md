@@ -10,6 +10,17 @@ All notable changes for players and server owners. The full technical changelog 
 
 *Development version.*
 
+### Phase 1.4 — Service architecture
+
+#### Added
+
+* The internal services start in dependency order (`configuration` → `database` → `tasks`) and stop in reverse order, each within a maximum delay. See [Lifecycle & Availability](../administration/lifecycle.md).
+* Readiness levels (enabled, infrastructure, database, gameplay) shown in the console at startup.
+
+#### Fixed
+
+* After a MariaDB outage, the first availability check could fail on a connection that broke while idle, delaying the recovery by one check. Broken connections are now discarded and the check retries once.
+
 ### Phase 1.3 — MariaDB database
 
 #### Added

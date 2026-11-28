@@ -10,6 +10,7 @@ description: Run, configure, update and troubleshoot Steal a Spawner on your ser
 
 | Page | Content |
 |---|---|
+| [Lifecycle & Availability](lifecycle.md) | Startup order, readiness levels, database dependency, shutdown, reload, unavailable services |
 | [Configuration](configuration.md) | Configuration files, loading and validation rules, every `config.yml` setting |
 | [Messages](messages.md) | Every message of `messages.yml`, placeholders and formatting |
 | [Reserved Files](reserved-files.md) | `spawners.yml`, `economy.yml`, `collectors.yml` |
@@ -23,6 +24,8 @@ description: Run, configure, update and troubleshoot Steal a Spawner on your ser
 | Configuration | 6 YAML files in `plugins/StealASpawner/`, created on first start — see [Configuration](configuration.md) |
 | Reload | [`/sas reload`](../commands/sas-reload.md), applied only if every file is valid |
 | Invalid configuration at startup | The plugin refuses to start and disables itself; the files are left untouched |
+| Startup order | `configuration` → `database` → `tasks`; shutdown in reverse order — see [Lifecycle & Availability](lifecycle.md) |
+| Gameplay readiness | Always unavailable for now (no gameplay module) — see [Lifecycle & Availability](lifecycle.md) |
 | Database | MariaDB infrastructure, **disabled by default**; no gameplay data stored yet — see [Database Setup](database-setup.md) |
 | Commands | [`/sas reload`](../commands/sas-reload.md), [`/sas database status`](../commands/sas-database-status.md) |
 | Permissions | `stealaspawner.admin.reload`, `stealaspawner.admin.database.status` — see [Permissions & Ranks](../permissions/README.md) |
@@ -42,6 +45,8 @@ At startup (first start shown — the `Created default` lines only appear when a
 [StealASpawner] Created default database.yml
 [StealASpawner] Configuration loaded: 6 files, language=en, log level=INFO, database=disabled (12 ms).
 [StealASpawner] Database disabled (database.enabled: false). Features that need persistence are unavailable.
+[StealASpawner] Services started: configuration -> database -> tasks (99 ms).
+[StealASpawner] Readiness: enabled=true, infrastructure=available, database=unavailable (database disabled in database.yml), gameplay services=unavailable (no gameplay module is installed yet), gameplay=unavailable (database disabled in database.yml)
 [StealASpawner] StealASpawner 0.1.0-SNAPSHOT enabled.
 ```
 

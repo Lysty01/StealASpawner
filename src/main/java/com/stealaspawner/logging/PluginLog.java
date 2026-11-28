@@ -1,6 +1,5 @@
 package com.stealaspawner.logging;
 
-import com.stealaspawner.config.LogLevel;
 
 import java.util.Objects;
 import java.util.function.Supplier;

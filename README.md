@@ -2,7 +2,7 @@
 
 Plugin Minecraft **Paper 1.21.11** pour le mini-jeu *Steal a Spawner* : chaque joueur fait produire des spawners dans sa base, accumule de l'argent… et peut aller voler les spawners, l'argent et les collecteurs des autres.
 
-> **Statut : phase 1.3 — infrastructure MariaDB.** Configuration YAML validée, commandes d’administration et infrastructure de persistance MariaDB (désactivée par défaut). Aucune fonctionnalité de jeu n’est encore implémentée. Voir la [roadmap](docs/ROADMAP.md).
+> **Statut : phase 1.4 — architecture des services.** Configuration YAML validée, commandes d’administration, infrastructure MariaDB (désactivée par défaut) et fondations des services (cycle de vie, disponibilité, contextes d’exécution). Aucune fonctionnalité de jeu n’est encore implémentée. Voir la [roadmap](docs/ROADMAP.md).
 
 ## Caractéristiques techniques
 

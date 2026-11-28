@@ -7,8 +7,8 @@
 | **Date** | 28/11/2026 |
 | **Version** | `0.1.0-SNAPSHOT` (inchangée, aucune release) |
 | **Branche** | `feature/phase-1.3-database` (depuis `develop`, `70bcd3e`) |
-| **Pull Request** | [#5](https://github.com/Lysty01/StealASpawner/pull/5) vers `develop` (non fusionnée) |
-| **Statut** | ✅ Terminée — ⏳ en attente de validation |
+| **Pull Request** | [#5](https://github.com/Lysty01/StealASpawner/pull/5) vers `develop` — fusionnée (`e34bdc5`) |
+| **Statut** | ✅ Terminée — ✅ validée et fusionnée dans `develop` via la PR #5 (commit de fusion `e34bdc5`) |
 
 ## Résumé
 
@@ -390,7 +390,7 @@ Le build (120 tests, `checkDocs`) a été vérifié à l'état du commit `f9ac39
 
 ## 22. Pull Request
 
-[#5 — feat: Phase 1.3 - MariaDB persistence infrastructure](https://github.com/Lysty01/StealASpawner/pull/5) : `feature/phase-1.3-database` → `develop`. **Non fusionnée.**
+[#5 — feat: Phase 1.3 - MariaDB persistence infrastructure](https://github.com/Lysty01/StealASpawner/pull/5) : `feature/phase-1.3-database` → `develop`. **Fusionnée** le 28/11/2026 (`e34bdc5`) après validation du responsable du projet ; CI du dernier commit `3d2a5a7` : 3 jobs sur 3 réussis.
 
 ## 23. Éléments restant à valider
 

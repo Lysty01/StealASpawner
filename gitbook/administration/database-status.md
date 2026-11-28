@@ -58,6 +58,8 @@ DEGRADED ──(a check succeeds)──► READY
 
 ## Shutdown
 
+The database is one of the services of the plugin: it stops after the delivery of background results and before the configuration (see [Lifecycle & Availability](lifecycle.md#shutdown)).
+
 When the server stops, the plugin:
 
 1. refuses new database operations;

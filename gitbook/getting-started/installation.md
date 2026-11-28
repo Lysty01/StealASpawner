@@ -59,6 +59,8 @@ On the first start, the plugin creates its configuration files. In the server co
 [StealASpawner] Created default database.yml
 [StealASpawner] Configuration loaded: 6 files, language=en, log level=INFO, database=disabled (12 ms).
 [StealASpawner] Database disabled (database.enabled: false). Features that need persistence are unavailable.
+[StealASpawner] Services started: configuration -> database -> tasks (99 ms).
+[StealASpawner] Readiness: enabled=true, infrastructure=available, database=unavailable (database disabled in database.yml), gameplay services=unavailable (no gameplay module is installed yet), gameplay=unavailable (database disabled in database.yml)
 [StealASpawner] StealASpawner 0.1.0-SNAPSHOT enabled.
 ```
 
@@ -83,4 +85,4 @@ If you see `StealASpawner cannot start: N configuration error(s)`, a configurati
 
 The configuration is in `plugins/StealASpawner/`. The defaults work out of the box. To customize the prefix, the messages or the console log level, see [Configuration](../administration/configuration.md), then apply your changes with [`/sas reload`](../commands/sas-reload.md).
 
-The MariaDB database is disabled by default. To enable it, follow [Database Setup](../administration/database-setup.md).
+The MariaDB database is disabled by default. To enable it, follow [Database Setup](../administration/database-setup.md). The `Readiness:` line is explained in [Lifecycle & Availability](../administration/lifecycle.md).

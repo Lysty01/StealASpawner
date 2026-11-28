@@ -1,6 +1,6 @@
 # Architecture — Steal a Spawner
 
-## État actuel (phase 1.3)
+## État actuel (phase 1.4)
 
 ```
 StealASpawner/
@@ -13,7 +13,13 @@ StealASpawner/
 ├── gitbook/                          Wiki officiel (anglais), voir docs/DOCUMENTATION.md
 ├── src/
 │   ├── main/java/com/stealaspawner/
-│   │   ├── StealASpawnerPlugin.java        Assemble les modules, aucune logique métier
+│   │   ├── StealASpawnerPlugin.java        Racine de composition : construit, déclare le cycle de vie, injecte
+│   │   ├── core/                           Fondations techniques (phase 1.4) ; ne dépend que de logging
+│   │   │   ├── service/                    ServiceKey, ServiceRegistry (registre typé par instance)
+│   │   │   ├── lifecycle/                  ServiceDefinition, ServiceLifecycleManager, ServiceState, ServiceSnapshot,
+│   │   │   │                               LifecycleException, Availability, PluginReadiness
+│   │   │   ├── execution/                  ServerThreadExecutor, TaskScope, ScopeClosedException
+│   │   │   └── result/                     OperationStatus, OperationResult
 │   │   ├── config/                         Configuration YAML (phase 1.2) + DatabaseConfiguration, Secret,
 │   │   │                                   DatabaseConfigValidator (phase 1.3)
 │   │   ├── database/
@@ -28,6 +34,8 @@ StealASpawner/
 │   │   │   ├── TransactionManager.java     Connexion / transaction sur un thread SQL
 │   │   │   ├── MigrationManager.java       Flyway, opérations destructives désactivées
 │   │   │   ├── SqlWork.java                Travail SQL sur une connexion prêtée
+│   │   │   ├── DatabaseAvailability.java   DatabaseState → Availability (phase 1.4)
+│   │   │   ├── OperationFailures.java      Exceptions → OperationResult (phase 1.4)
 │   │   │   └── repository/                 Jdbc (requêtes préparées), RowMapper, StatementBinder,
 │   │   │                                   MetadataRepository (technique)
 │   │   ├── command/StealASpawnerCommand.java   /sas reload, /sas database status
@@ -36,8 +44,8 @@ StealASpawner/
 │   │   ├── plugin.yml                       Commande, permissions, liste `libraries` générée
 │   │   ├── config.yml, messages.yml, spawners.yml, economy.yml, collectors.yml, database.yml
 │   │   └── db/migration/V1__initial_schema.sql
-│   ├── test/java/…                          126 tests JUnit 6 / MockBukkit (sans base de données)
-│   └── integrationTest/                     21 tests contre une vraie MariaDB (Testcontainers ou serveur externe)
+│   ├── test/java/…                          193 tests JUnit 6 / MockBukkit (sans base de données)
+│   └── integrationTest/                     23 tests contre une vraie MariaDB (Testcontainers ou serveur externe)
 └── docs/
 ```
 
@@ -180,9 +188,227 @@ Protection contre les doubles crédits et duplications : `operation_id` unique p
 |---|---|
 | Lire la configuration | `plugin.configManager().snapshot()` |
 | Envoyer un message | `plugin.messageManager().send(audience, MessageKey.X, MessageManager.placeholder("nom", valeur))` |
-| Lire/écrire en base | `plugin.database().supplyAsync(conn -> …)` / `transactionAsync(conn -> …)` puis `thenAcceptAsync(…, database.serverThread())` |
+| Lire/écrire en base | `plugin.database().supplyAsync(conn -> …)` / `transactionAsync(conn -> …)` puis `plugin.tasks().onServerThread(future, (valeur, erreur) -> …)` (phase 1.4 ; `thenAcceptAsync(…, database.serverThread())` reste possible mais ne protège pas contre les callbacks tardifs) |
+| Vérifier une disponibilité | `Availability.requireAll(...)`, puis `OperationResult.failure(OperationStatus.SERVICE_UNAVAILABLE, …)` |
+| Déclarer un service avec ressources | `ServiceDefinition` enregistrée dans `StealASpawnerPlugin.declareServices` |
 | Écrire un repository | Méthodes prenant une `Connection`, implémentées avec `Jdbc.query/queryOne/update` |
 | Faire évoluer le schéma | Nouveau fichier `src/main/resources/db/migration/V<n>__description.sql` + tests d'intégration |
+
+## Architecture des services (phase 1.4)
+
+> Cette section distingue **ce qui est développé** (✅) des **conventions** à appliquer par les futures phases (📐).
+
+### Packages et frontières ✅
+
+```mermaid
+graph TD
+    root["StealASpawnerPlugin (racine de composition)"] --> command
+    root --> database
+    root --> config
+    root --> core
+    command --> database
+    command --> config
+    database --> config
+    database --> core
+    config --> logging
+    core --> logging
+```
+
+| Package | Responsabilité | Peut dépendre de |
+|---|---|---|
+| `logging` | Journalisation, niveau de log | — |
+| `core` | Fondations techniques : registre, cycle de vie, disponibilité, contextes d'exécution, conventions de résultat | `logging` |
+| `config` | Fichiers YAML, validation, snapshot immuable, messages | `logging` |
+| `database` | MariaDB : pool, exécuteur SQL, transactions, migrations, surveillance | `config`, `core`, `logging` |
+| `command` | Commandes Bukkit : lecture des paramètres, appel des services, affichage | `config`, `core`, `database`, `logging` |
+| *(racine)* | Assemblage : construit, déclare le cycle de vie, injecte | tout |
+
+Ces règles sont vérifiées par `PackageDependencyTest` (directions autorisées, absence de cycle). Un cycle `config` ↔ `logging` hérité de la phase 1.2 a été supprimé en déplaçant `LogLevel` dans `logging`.
+
+📐 **Futurs modules métier** (`players`, `economy`, `spawners`, `collectors`, `factions`, `claims`, `raiding`, `admin`, `audit`, `integrations`) : un package par module, ajouté lors de son développement. Un module peut dépendre de `core`, `config`, `database`, `logging` et des **interfaces publiques** d'autres modules déclarés comme dépendances de cycle de vie ; jamais de leurs implémentations ni de leurs tables. Les commandes et listeners ne contiennent ni logique métier ni SQL : ils capturent les données Bukkit, appellent un service et affichent son résultat. Aucun module n'est créé vide par anticipation.
+
+### Registre de services ✅
+
+`ServiceRegistry` (`core.service`) : registre **typé** (`ServiceKey<T>`) appartenant à une instance du plugin. Il détecte les doublons, distingue `require` (obligatoire) et `find` (facultatif, par exemple une intégration), est verrouillé à la fin de `onEnable` et vidé dans `onDisable`. Il n'est **pas** un Service Locator : il n'est jamais statique, jamais transmis aux classes métier, et seule la racine de composition l'utilise pour injecter les dépendances par constructeur (aujourd'hui : la commande `/sas`).
+
+### Cycle de vie ✅
+
+```mermaid
+stateDiagram-v2
+    [*] --> NEW
+    NEW --> STARTING : startAll()
+    STARTING --> RUNNING : start ok
+    STARTING --> FAILED : exception
+    RUNNING --> STOPPING : stopAll()
+    FAILED --> STOPPING : nettoyage après échec
+    STOPPING --> STOPPED : stop ok
+    STOPPING --> FAILED : erreur ou délai dépassé
+```
+
+`ServiceLifecycleManager` (`core.lifecycle`) gère uniquement les composants qui ont des ressources à ouvrir et fermer (`ServiceDefinition` : nom, dépendances, `start`, `stop`, délai d'arrêt, disponibilité). Les objets simples (`MessageManager`, commandes) n'ont pas de cycle de vie.
+
+| Garantie | Mise en œuvre |
+|---|---|
+| Ordre de démarrage | Tri topologique des dépendances ; à égalité, ordre d'enregistrement (déterministe) |
+| Dépendances manquantes, cycles | Détectés avant tout démarrage (`LifecycleException`, membres du cycle nommés) |
+| Échec de démarrage | Le service en échec et ceux déjà démarrés sont arrêtés en ordre inverse, puis l'exception remonte (le plugin se désactive) |
+| Arrêt | Ordre inverse ; chaque `stop` s'exécute sur un thread démon, attendu au plus son délai ; une erreur ou un dépassement est journalisé et l'arrêt continue |
+| Double démarrage / arrêt | `startAll` refusé une seconde fois ; `stopAll` idempotent ; le `stop` des services doit être idempotent |
+| Délais | Aucun délai cumulatif artificiel : le gestionnaire attend chaque service **seulement le temps nécessaire**, le délai d'un service n'étant qu'un plafond. Le service SQL fournit sa propre borne (`DatabaseManager.shutdownBound()`), + 2 s de marge. |
+
+Services gérés aujourd'hui :
+
+```mermaid
+graph LR
+    configuration --> database
+    configuration --> tasks
+    database --> tasks
+```
+
+| Service | `start` | `stop` (délai) |
+|---|---|---|
+| `configuration` | Charge et valide les YAML (échec = plugin désactivé) | Libère le snapshot (2 s) |
+| `database` | Crée le `DatabaseManager` à partir de la configuration validée et lance son démarrage asynchrone | `DatabaseManager.shutdown()` (`shutdownBound()` + 2 s) |
+| `tasks` | — | Ferme le `TaskScope` (1 s) : plus aucun résultat livré pendant l'arrêt de la base |
+
+Le service SQL **conserve son propre cycle de vie** (7 états, phase 1.3). Le gestionnaire ne fait que déclencher `start`/`shutdown` et lire sa disponibilité : aucun second système concurrent.
+
+### Disponibilité ✅
+
+`ServiceState` décrit le cycle de vie (démarré ou non) ; `Availability` (`AVAILABLE`, `DEGRADED`, `UNAVAILABLE` + raison) décrit la capacité à servir. Le service `database` reste `RUNNING` pendant une coupure, mais sa disponibilité devient `DEGRADED` : l'état n'est jamais dupliqué, il est **dérivé** de `DatabaseState` par `DatabaseAvailability`.
+
+`PluginReadiness` calcule à la demande cinq niveaux : activé (Bukkit), infrastructure (tous les services `RUNNING`), base de données, services de gameplay (aucun aujourd'hui, donc indisponible), gameplay (tout disponible). Il est journalisé au démarrage.
+
+📐 Un futur service vérifie ses dépendances avant d'accepter une opération :
+
+```java
+Availability ready = Availability.requireAll(lifecycle.availability("database"), lifecycle.availability("players"));
+if (!ready.isAvailable()) {
+    return OperationResult.failure(OperationStatus.SERVICE_UNAVAILABLE, ready.reason());
+}
+```
+
+Base désactivée ou indisponible : refus, jamais de résultat fictif, de solde ou d'objet créé artificiellement.
+
+### Contextes d'exécution et contrats de threading ✅
+
+| Contexte | Mécanisme | Autorisé | Interdit |
+|---|---|---|---|
+| Thread serveur | `ServerThreadExecutor` (planificateur Bukkit), `TaskScope.onServerThread` | API Bukkit, capture des données (UUID, valeurs) | SQL, `join()`/`get()` sur une opération |
+| Exécuteur SQL | `DatabaseService.supplyAsync` / `transactionAsync` (threads `StealASpawner-DB-n`, file bornée) | JDBC via `SqlWork` | API Bukkit, attente du thread serveur |
+| Asynchrone non SQL | **Aucun pour l'instant** (pas de besoin) | — | Pool commun `ForkJoinPool` pour un travail critique ; nouveau pool par service |
+
+Parcours type d'une future opération :
+
+```mermaid
+sequenceDiagram
+    participant S as Thread serveur
+    participant DB as Exécuteur SQL
+    S->>S: capture UUID et paramètres (aucun objet Player conservé)
+    S->>DB: database.transactionAsync(conn -> repository...)
+    DB-->>DB: requêtes préparées, commit
+    DB-->>S: TaskScope.onServerThread(résultat)
+    S->>S: si l'instance est active : Bukkit.getPlayer(uuid), affichage
+```
+
+`TaskScope` (une instance par plugin) suit les opérations en cours sans conserver les futures terminées. Il livre les résultats sur le thread serveur **uniquement si l'instance est encore active au moment de l'exécution** : aucun ancien callback ne peut agir sur une nouvelle instance. Il journalise les exceptions des callbacks et refuse les nouvelles opérations à l'arrêt. `close()` **n'annule pas** les requêtes JDBC : les futures suivies échouent avec `ScopeClosedException` (« résultat non livré »), distinct d'un échec confirmé ou d'un résultat incertain. Les références capturées par un callback sont libérées à la fin de l'opération (au plus tard `socket-timeout-ms`).
+
+### Résultats et erreurs ✅ (convention) 📐 (usage)
+
+`OperationStatus` : `SUCCESS`, `INVALID_INPUT`, `NOT_FOUND`, `PERMISSION_DENIED`, `CONFLICT`, `SERVICE_UNAVAILABLE`, `BUSY` (attendus, journalisés sans stack trace), `INTERNAL_ERROR`, `OUTCOME_UNKNOWN` (techniques, journalisés sans secret). `OperationResult<T>` (scellé : `Success` / `Failure`) : jamais `null`, jamais de valeur par défaut masquant un échec. Un module peut définir un type de résultat plus précis.
+
+`OperationFailures` (package `database`) convertit les exceptions en conservant la distinction entre « rien n'a été exécuté » et « résultat inconnu » :
+
+| Cause | Lecture | Transaction | Écriture auto-commit |
+|---|---|---|---|
+| Base désactivée, indisponible, arrêt | `SERVICE_UNAVAILABLE` | `SERVICE_UNAVAILABLE` | `SERVICE_UNAVAILABLE` |
+| File SQL saturée | `BUSY` | `BUSY` | `BUSY` |
+| Connexion perdue | `SERVICE_UNAVAILABLE` | `SERVICE_UNAVAILABLE` (InnoDB annule une transaction non validée) | `OUTCOME_UNKNOWN` |
+| Erreur SQL | `INTERNAL_ERROR` | `INTERNAL_ERROR` (rollback) | `OUTCOME_UNKNOWN` |
+| Commit incertain | `OUTCOME_UNKNOWN` | `OUTCOME_UNKNOWN` | `OUTCOME_UNKNOWN` |
+| Résultat non livré (arrêt) | `SERVICE_UNAVAILABLE` | `OUTCOME_UNKNOWN` | `OUTCOME_UNKNOWN` |
+
+📐 Règle : toute écriture critique utilise `transactionAsync`.
+
+### Événements internes — décision : non implémentés ✅
+
+Aucun producteur ni consommateur n'existe : un bus d'événements serait une abstraction sans usage. Les futures phases utiliseront des callbacks explicites ou les événements Bukkit. 📐 Si un mécanisme est créé, il devra garantir :
+- abonnements typés et désabonnement ;
+- une instance par plugin ;
+- un contrat de threading explicite (thread serveur) ;
+- une file bornée ;
+- des exceptions d'abonnés isolées et journalisées ;
+- un nettoyage à l'arrêt.
+
+Un événement métier lié à une transaction n'est publié **qu'après confirmation du commit**, et il n'est jamais une preuve de persistance.
+
+### Caches 📐
+
+MariaDB est la source de vérité. Un futur cache doit respecter ces règles :
+- taille bornée, et expiration si pertinent ;
+- structures concurrentes ;
+- invalidation **après** commit confirmé uniquement ;
+- nettoyage à la déconnexion du joueur ;
+- comportement explicite en cas de perte de MariaDB : lecture seule ou refus, jamais d'écriture mémorisée.
+
+Aucune opération économique n'est conservée seulement en mémoire, et pas de write-behind sans garantie de durabilité démontrée.
+
+### Identifiants et modèles 📐
+
+- UUID Minecraft pour les joueurs.
+- Un identifiant persistant pour chaque objet métier (spawner, collecteur, faction).
+- Un **identifiant d'opération unique** (UUID généré au moment de la demande) pour chaque opération économique.
+- `BigDecimal` pour les montants (`DECIMAL` en base).
+- Horodatages UTC (`Instant`).
+- Records immuables, avec validation explicite à la construction.
+
+Aucune classe `Player`, `Wallet`, `Spawner` ou `Faction` n'est créée dans cette phase.
+
+### Intégrité et idempotence 📐
+
+Obligatoire pour chaque opération critique :
+
+1. un `operation_id` stable, créé une fois par demande et réutilisé par toute nouvelle tentative ;
+2. dans **une seule transaction** : insertion de l'`operation_id` dans un journal à contrainte `UNIQUE` (`sas_transactions`), vérification, modification des données. Un doublon (`UNIQUE` violé) signifie « déjà appliquée » : on renvoie le résultat enregistré, sans double effet ;
+3. jamais de rejeu automatique d'un résultat `OUTCOME_UNKNOWN` ;
+4. réconciliation (future) : relire le journal par `operation_id` pour savoir si l'opération a été appliquée, puis informer le joueur.
+
+| Opération future | Règles particulières |
+|---|---|
+| Collecte de l'argent d'un spawner | Production hors ligne **illimitée**, calculée depuis l'horodatage de dernière collecte. Mise à jour de cet horodatage et crédit dans la même transaction, avec un verrou de ligne (`SELECT … FOR UPDATE`) sur le spawner. |
+| Transfert d'argent | Débit et crédit dans la même transaction. Ordre de verrouillage stable (par identifiant) pour éviter les interblocages. Solde jamais négatif (`CHECK`). |
+| Achat d'une amélioration | Vérification du solde, débit et changement de niveau atomiques. Aucun tarif inventé : il sera défini par une phase ultérieure. |
+| Vol d'un spawner | Changement de propriétaire **en conservant le niveau**, avec un verrou sur le spawner pour qu'un seul voleur réussisse. |
+| Vol d'un collecteur | Transfert du collecteur et de son contenu (**100 % volable**) dans la même transaction. |
+
+### Configuration et rechargement 📐
+
+Les services reçoivent le `ConfigManager` (ou une vue dédiée) et lisent `snapshot()` **au moment de l'opération** : un snapshot immuable et cohérent, jamais d'objet YAML.
+
+Un paramètre est de l'un de ces deux types :
+- **rechargeable** : lu à chaque usage ;
+- **structurel** : appliqué au démarrage. Un changement fait échouer le reload avec « redémarrage requis », comme pour `database.yml`.
+
+Aucune notification de reload n'existe. Comme aucun service ne garde de copie partielle, le reload reste transactionnel. Si une notification devient nécessaire, elle ne sera envoyée qu'après publication du nouveau snapshot, et un abonné en échec ne pourra pas rendre le reload partiellement appliqué.
+
+### Règles d'arrêt ✅
+
+L'arrêt suit cet ordre :
+1. `tasks` : plus aucun résultat n'est livré ;
+2. `database` : borne de la phase 1.3 (refus des nouvelles opérations, arrêt de l'exécuteur, pool fermé en 5 s au plus, libération différée des connexions bloquées) ;
+3. `configuration`.
+
+Tous les threads sont démons. La distinction est conservée entre l'**arrêt du plugin** (borné, environ 30 s au maximum par défaut) et la **libération complète** d'une connexion bloquée (`socket-timeout-ms`). Le gestionnaire n'ajoute aucun délai : c'est vérifié par `lifecycleShutdownAddsNoDelayWhenMariaDbIsSilent`, où l'arrêt avec un MariaDB muet reste inférieur à la borne SQL.
+
+### Conventions de développement 📐
+
+- Injection par constructeur ; aucun singleton ni état statique mutable ; une interface seulement si elle a plusieurs implémentations ou sert de frontière de module.
+- Une classe = une responsabilité ; pas de framework d'injection.
+- Commandes et listeners : capture → service → affichage ; aucun SQL hors `database` et des repositories des modules.
+- Toute méthode publique importante documente son contexte de thread.
+- Tout nouveau service avec ressources est déclaré dans le cycle de vie, avec un `stop` borné et idempotent.
+- Pas de file non bornée, pas de tâche périodique sans besoin, pas de pool de threads par service.
+- Tests : comportements réels et isolés ; tests d'intégration MariaDB pour tout ce qui touche au SQL.
 
 ## Principes
 

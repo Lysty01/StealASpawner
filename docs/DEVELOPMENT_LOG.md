@@ -214,3 +214,34 @@ Vérification locale sur MariaDB réelle, avec un test temporaire non commité (
 - une seconde instance démarrée pendant la libération est `READY`, lit et écrit normalement, sans avertissement.
 
 Aucun défaut de code. Documentation précisée : délai d'arrêt du plugin et délai de libération complète (GitBook, *Database Status*).
+
+---
+
+## 2026-11-28 — Phase 1.4 : architecture des services
+
+**Branche :** `feature/phase-1.4-services` (depuis `develop`, `e34bdc5`)
+
+### Préparation
+
+- Build de référence : 126 tests unitaires, 21 tests d'intégration (MariaDB 11.8.10 locale), 0 échec, 0 ignoré.
+- Statut de la phase 1.3 actualisé (validée, PR #5) ; résultats historiques conservés.
+
+### Réalisé
+
+- `core.service` (registre typé), `core.lifecycle` (cycle de vie, disponibilité, niveaux de préparation), `core.execution` (TaskScope, ServerThreadExecutor), `core.result` (conventions de résultat) ; `database.OperationFailures`, `database.DatabaseAvailability`.
+- Plugin assemblé autour du cycle de vie (`configuration` → `database` → `tasks`).
+- Décisions : pas de bus d'événements (aucun producteur ni consommateur), pas d'exécuteur asynchrone non SQL (aucun besoin), pas de cache, pas de migration, aucune dépendance ajoutée.
+- Conventions documentées dans ARCHITECTURE.md : frontières des modules, contrats de threading, erreurs, disponibilité, caches, identifiants, intégrité et idempotence, rechargement, arrêt.
+
+### Défauts trouvés et corrigés
+
+- **Cycle de packages `config` ↔ `logging`** (hérité de la phase 1.2), mis en évidence par l'analyse des imports : `LogLevel` déplacé dans `logging` ; `PackageDependencyTest` empêche sa réapparition.
+- **Surveillance MariaDB** (révélé par le nouveau test d'intégration du cycle de vie) : une connexion invalide après une coupure était remise dans le pool, si bien que la première vérification suivant le retour de MariaDB échouait à tort. Elle est désormais évincée et la vérification retentée une fois.
+- `OperationFailures` placé d'abord dans `core.result` aurait créé une dépendance `core` → `database` : déplacé dans `database`.
+- Conflit de nom entre le composant `value()` du record `Success` et une méthode par défaut : méthode renommée `successValue()`.
+
+### Vérifications
+
+- `./gradlew clean build` : 196 tests unitaires, 0 échec, 0 ignoré ; `checkDocs` OK (26 pages GitBook).
+- `./gradlew integrationTest` (MariaDB 11.8.10 locale) : 23 exécutés, 0 ignoré, 0 échec.
+- Paper 1.21.11 réel : 5 scénarios (désactivée, disponible avec reload et statut, mauvais mot de passe, injoignable, redémarrage + coupure + rétablissement + arrêt), ordre des services et niveaux de disponibilité visibles dans les logs, aucun mot de passe dans les logs.
