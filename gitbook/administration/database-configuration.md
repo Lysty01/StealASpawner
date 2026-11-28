@@ -60,7 +60,7 @@ The default values are a starting point, not a sizing for a specific server.
 | `database.password` | Text | `""` | Used only when `password-env` is empty |
 | `database.password-env` | Text | `SAS_DB_PASSWORD` | Name of an environment variable, or `""` |
 | `database.ssl-mode` | Text | `verify-full` | `disable`, `trust`, `verify-ca`, `verify-full` |
-| `database.ssl-ca-file` | Text | `""` | Path to a PEM CA certificate (absolute, or relative to `plugins/StealASpawner`) |
+| `database.ssl-ca-file` | Text | `""` | Path to a PEM CA certificate (absolute, or relative to `plugins/StealASpawner`). Must not contain `&`. |
 
 When `enabled` is `false`, only formats and ranges are checked. When it is `true`, the host, name, account and password are **required**.
 

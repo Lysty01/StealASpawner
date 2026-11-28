@@ -146,7 +146,11 @@ final class DatabaseConfigValidator {
             }
             if (sslCaFile != null && !sslCaFile.isBlank()) {
                 Path ca = dataFolder.resolve(sslCaFile.trim());
-                if (!Files.isReadable(ca)) {
+                if (ca.toAbsolutePath().toString().contains("&")) {
+                    // MariaDB Connector/J splits URL options on '&': the path would be silently truncated.
+                    ctx.error(FILE, "database.ssl-ca-file", "the path must not contain '&' (not supported by the MariaDB driver)",
+                            "a path without '&'", sslCaFile);
+                } else if (!Files.isReadable(ca)) {
                     ctx.error(FILE, "database.ssl-ca-file", "certificate file not found or not readable",
                             "path to a PEM file (absolute, or relative to plugins/StealASpawner)", sslCaFile);
                 }

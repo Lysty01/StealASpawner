@@ -227,6 +227,37 @@ class DatabaseConfigTest {
     }
 
     @Test
+    void caFilePathWithAnAmpersandIsRejected() throws Exception {
+        enableWithEnvironmentPassword();
+        Path dir = Files.createDirectories(dataFolder.resolve("a&b"));
+        Files.writeString(dir.resolve("ca.pem"), "dummy");
+        edit("ssl-ca-file: \"\"", "ssl-ca-file: \"a&b/ca.pem\"");
+
+        ConfigIssue issue = onlyError(assertThrows(ConfigValidationException.class, () -> newManager().load()));
+
+        assertEquals("database.ssl-ca-file", issue.path());
+        assertTrue(issue.reason().contains("'&'"));
+    }
+
+    @Test
+    void caFilePathWithSpacesIsPassedIntactToTheDriver() throws Exception {
+        enableWithEnvironmentPassword();
+        Path dir = Files.createDirectories(dataFolder.resolve("my certs"));
+        Files.writeString(dir.resolve("ca.pem"), "dummy");
+        edit("ssl-ca-file: \"\"", "ssl-ca-file: \"my certs/ca.pem\"");
+
+        DatabaseConfiguration db = newManager().load().database();
+
+        org.mariadb.jdbc.Configuration parsed = org.mariadb.jdbc.Configuration.parse(db.jdbcUrl());
+        assertEquals(dir.resolve("ca.pem").toAbsolutePath().toString(), parsed.serverSslCert());
+        assertEquals("verify-full", db.sslMode().value());
+        assertEquals(60_000, parsed.socketTimeout());
+        assertEquals(5_000, parsed.connectTimeout());
+        assertEquals(null, parsed.user(), "credentials must never be part of the URL");
+        assertEquals(null, parsed.password());
+    }
+
+    @Test
     void missingCredentialsAreErrorsWhenEnabled() throws Exception {
         newManager().load();
         edit("enabled: false", "enabled: true");

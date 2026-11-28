@@ -14,7 +14,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 - Migration `V1__initial_schema.sql` : table technique `sas_metadata` uniquement ; historique Flyway `sas_schema_history`.
 - Surveillance périodique : `READY` ⇄ `DEGRADED`, journalisation sans spam, retour à `READY` après un aller-retour réussi, aucune écriture mise en attente ni rejouée.
 - Commande `/sas database status` (permission `stealaspawner.admin.database.status`, défaut `op`, console autorisée), messages `database.status.*`.
-- 73 tests unitaires (120 au total) et 19 tests d'intégration sur MariaDB réelle (Testcontainers ; CI sur MariaDB 11.8.10 et 10.11.20 ; échec si un test est ignoré).
+- 78 tests unitaires (125 au total) et 19 tests d'intégration sur MariaDB réelle (Testcontainers ; CI sur MariaDB 11.8.10 et 10.11.20 ; échec si un test est ignoré).
 - Wiki GitBook : Database Setup, MariaDB Installation, Database Configuration, Database Security, Database Status, Database Troubleshooting, `/sas database status`.
 
 ### Modifié — Phase 1.3

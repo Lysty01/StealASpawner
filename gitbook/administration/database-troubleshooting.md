@@ -17,6 +17,7 @@ Start with [`/sas database status`](../commands/sas-database-status.md): it show
 | `the MariaDB root account must not be used` | Create a dedicated account. See [MariaDB Installation](mariadb-installation.md). |
 | `must not exceed pool.maximum-pool-size` | Lower `executor.threads` or raise `pool.maximum-pool-size`. |
 | `must be lower than pool.connection-timeout-ms` | Lower `pool.validation-timeout-ms`. |
+| `the path must not contain '&'` | The MariaDB driver cannot read a certificate path containing `&`: move or rename the file. |
 | `this setting is only applied at startup` (on `/sas reload`) | Restart the server to apply `database.yml`. |
 
 ## Startup failures (state `FAILED`)

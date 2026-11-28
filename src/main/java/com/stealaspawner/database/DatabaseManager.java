@@ -332,6 +332,14 @@ public final class DatabaseManager implements DatabaseService {
         ScheduledExecutorService monitor = healthMonitor;
         if (monitor != null) {
             monitor.shutdownNow();
+            try {
+                // A running check is bounded by the connection timeout; never wait longer than that.
+                if (!monitor.awaitTermination(config.pool().connectionTimeoutMs() + 1_000, TimeUnit.MILLISECONDS)) {
+                    log.warning("The database health check did not stop in time; the pool is closed anyway.");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
         DatabaseExecutor sql = executor;
         if (sql != null) {

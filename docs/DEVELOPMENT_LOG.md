@@ -188,3 +188,11 @@ HikariCP 7.1.0 · MariaDB Connector/J 4.0.0 (Java 17+) · Flyway 13.13.0 (`flywa
 - Cause : MariaDB Connector/J 4 active TLS par défaut ; MariaDB 10.11 n'a pas TLS configuré d'origine.
 - Correction : `withUrlParam("sslMode", "disable")` sur le conteneur de test. Le plugin est inchangé : `verify-full` refuse volontairement un serveur sans TLS. Cas documenté dans GitBook (configuration et dépannage).
 - Vérification locale : 120 tests unitaires, 19 tests d'intégration (MariaDB 11.8.10), `checkDocs` OK. Le passage sur 10.11 n'est vérifiable qu'en CI (pas de Docker local).
+
+### CI verte et revue ciblée
+
+- CI sur `2588bb5` : build ✅, intégration MariaDB 11.8.10 ✅ (19/19), MariaDB 10.11.20 ✅ (19/19), 0 test ignoré. Correction automatique : 1 tentative sur 3.
+- Revue des points d'attention (Flyway sur Paper, transactions, reconnexion, thread principal, fermeture, identifiants) :
+  - **Défaut corrigé** : MariaDB Connector/J découpe les options de l'URL sur `&` ; un chemin `ssl-ca-file` contenant `&` était tronqué silencieusement. Il est désormais refusé par la validation (les espaces sont transmis intacts, vérifié avec le parseur du pilote).
+  - **Défaut corrigé** : l'arrêt n'attendait pas la fin du thread de surveillance ; attente bornée ajoutée.
+  - Tests ajoutés : chemin de CA (`&`, espaces, URL sans identifiant), arrêt de tous les threads `StealASpawner-DB*`, `serverThread()` planifié sur le thread principal et ignoré après désactivation. 125 tests unitaires, 19 d'intégration.

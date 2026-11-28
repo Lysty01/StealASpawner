@@ -60,6 +60,36 @@ class StealASpawnerPluginTest {
     }
 
     @Test
+    void serverThreadExecutorRunsTasksOnTheMainThreadNeverOnTheCaller() throws Exception {
+        StealASpawnerPlugin plugin = MockBukkit.load(StealASpawnerPlugin.class);
+        Thread mainThread = Thread.currentThread();
+        java.util.concurrent.atomic.AtomicReference<Thread> ranOn = new java.util.concurrent.atomic.AtomicReference<>();
+
+        Thread databaseThread = new Thread(() -> plugin.database().serverThread().execute(() -> ranOn.set(Thread.currentThread())),
+                "StealASpawner-DB-test");
+        databaseThread.start();
+        databaseThread.join(5_000);
+
+        assertEquals(null, ranOn.get(), "the task must be scheduled, not run on the database thread");
+        server.getScheduler().performOneTick();
+        assertEquals(mainThread, ranOn.get());
+    }
+
+    @Test
+    void serverThreadTasksAreDroppedOnceThePluginIsDisabled() {
+        StealASpawnerPlugin plugin = MockBukkit.load(StealASpawnerPlugin.class);
+        java.util.concurrent.Executor serverThread = plugin.database().serverThread();
+        server.getPluginManager().disablePlugin(plugin);
+        boolean[] ran = {false};
+
+        serverThread.execute(() -> ran[0] = true);
+        server.getScheduler().performOneTick();
+
+        assertFalse(ran[0]);
+        assertEquals(com.stealaspawner.database.DatabaseState.STOPPED, plugin.database().state());
+    }
+
+    @Test
     void invalidConfigurationAtStartupDisablesThePluginWithoutTouchingTheFile() throws Exception {
         // MockBukkit names the plugin data folder "<name>-<version>".
         File dataFolder = server.getPluginManager().createTemporaryDirectory("StealASpawner-0.1.0-SNAPSHOT");

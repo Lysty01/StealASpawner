@@ -284,6 +284,22 @@ class DatabaseManagerTest {
     }
 
     @Test
+    void shutdownStopsTheHealthMonitorAndTheSqlThreads() throws Exception {
+        newManager(TestDatabaseConfigs.enabled(), workingFactory(), migrations());
+        manager.start().get(5, TimeUnit.SECONDS);
+        assertTrue(liveThreads("StealASpawner-DB-Health") > 0, "the health monitor runs while READY");
+
+        manager.shutdown();
+
+        assertEquals(0, liveThreads("StealASpawner-DB-Health"));
+        assertEquals(0, liveThreads("StealASpawner-DB-"), "every database thread must be stopped");
+    }
+
+    private static long liveThreads(String prefix) {
+        return Thread.getAllStackTraces().keySet().stream().filter(Thread::isAlive).filter(t -> t.getName().startsWith(prefix)).count();
+    }
+
+    @Test
     void startCanOnlyBeCalledOnce() {
         newManager(TestDatabaseConfigs.disabled(), config -> provider, migrations());
         manager.start();

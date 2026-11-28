@@ -15,8 +15,9 @@
 | Indicateur | Résultat |
 |---|---|
 | `./gradlew clean build` | ✅ BUILD SUCCESSFUL |
-| Tests unitaires et MockBukkit | ✅ **120 réussis**, 0 échec, 0 ignoré (47 existants conservés, 73 nouveaux) |
-| Tests d'intégration MariaDB réelle | ✅ **19 réussis**, 0 échec, 0 ignoré (MariaDB 11.8.10 locale) ; CI : 11.8.10 et 10.11.20 (voir § 18) |
+| Tests unitaires et MockBukkit | ✅ **125 réussis**, 0 échec, 0 ignoré (47 existants conservés, 78 nouveaux) |
+| Tests d'intégration MariaDB réelle | ✅ **19 réussis**, 0 échec, 0 ignoré, sur **MariaDB 10.11.20 et 11.8.10** (Testcontainers, CI) et sur MariaDB 11.8.10 locale |
+| GitHub Actions (dernier commit vérifié `2588bb5`) | ✅ 3 jobs sur 3 : build, intégration 11.8.10, intégration 10.11.20 |
 | `checkDocs` | ✅ 38 fichiers Markdown, 178 liens, 25 pages GitBook, 1 commande, 2 permissions |
 | Tests Paper 1.21.11 réels | ✅ 10 scénarios sur 10 |
 | Fuite de mot de passe (logs Paper, diagnostics, tests) | ✅ 0 occurrence |
@@ -253,15 +254,16 @@ Aucune commande SQL arbitraire, de suppression ou de réinitialisation n'existe.
 
 ## 15. Tests unitaires
 
-**120 réussis, 0 échec, 0 ignoré.**
+**125 réussis, 0 échec, 0 ignoré.**
 
 | Classe | Tests | Couverture |
 |---|---|---|
 | Phase 1.1-1.2 (`StealASpawnerPluginTest`, `StealASpawnerCommandTest`, `ConfigManagerTest`, `MessageManagerTest`) | 47 | Conservés |
-| `DatabaseConfigTest` | 22 | Création de `database.yml`, configuration valide, port, taille de pool, threads, délais, TLS (valeur invalide, avertissement, CA absente), identifiants manquants, `root`, hôte et nom invalides, variable d'environnement (priorité, absente), masquage des secrets, base désactivée, changement SQL au reload (refus complet, activation) |
+| `StealASpawnerPluginTest` (ajouts phase 1.3) | +2 | `serverThread()` exécute les tâches sur le thread principal, jamais sur le thread appelant ; tâches ignorées après désactivation (base `STOPPED`) |
+| `DatabaseConfigTest` | 24 | Chemin de CA avec `&` refusé, chemin avec espaces transmis intact au pilote et URL sans identifiant (vérifié par le parseur de MariaDB Connector/J), Création de `database.yml`, configuration valide, port, taille de pool, threads, délais, TLS (valeur invalide, avertissement, CA absente), identifiants manquants, `root`, hôte et nom invalides, variable d'environnement (priorité, absente), masquage des secrets, base désactivée, changement SQL au reload (refus complet, activation) |
 | `TransactionManagerTest` | 12 | Commit, rollback, exception initiale, échec de rollback, commit incertain sans rejeu, éviction, imbriquées, thread principal, connexion indisponible, concurrence, classification |
 | `DatabaseExecutorTest` | 6 | Thread dédié nommé, exceptions, saturation (refus immédiat, jamais sur l'appelant), arrêt borné, annulation de la file, refus après l'arrêt |
-| `DatabaseManagerTest` | 16 | Désactivée, initialisation réussie, refus avant `READY`, initialisation hors thread appelant, opérations sur threads SQL, échec de connexion sans fuite, échec de migration, `DEGRADED`/`READY`, connexion invalide, anti-spam, erreur pendant une opération, absence de fuite, arrêt (refus, idempotence, attente bornée, pendant l'initialisation) |
+| `DatabaseManagerTest` | 17 | Désactivée, initialisation réussie, refus avant `READY`, initialisation hors thread appelant, opérations sur threads SQL, échec de connexion sans fuite, échec de migration, `DEGRADED`/`READY`, connexion invalide, anti-spam, erreur pendant une opération, absence de fuite, arrêt (refus, idempotence, attente bornée, pendant l'initialisation), arrêt du thread de surveillance et de tous les threads SQL |
 | `MigrationManagerTest` | 3 | Options de sécurité Flyway, table et emplacement, V1 sans opération destructive |
 | `DatabaseStatusCommandTest` | 11 | Permission accordée, refusée, console, base désactivée, indisponible, dégradée, diagnostics complets, syntaxe, usage selon les permissions, complétion, aucune exécution de SQL |
 | `PluginPackagingTest` | 3 | Bibliothèques de `plugin.yml` égales aux versions testées, ServiceLoader, ressources embarquées |
@@ -302,10 +304,10 @@ Non testé sur serveur réel : les permissions côté joueur (aucun client Minec
 
 | Job | Contenu | Statut |
 |---|---|---|
-| `build` | Compilation, tests unitaires et MockBukkit, `checkDocs`, JAR, rapports | Voir la PR #5 |
-| `integration (11.8.10)` / `integration (10.11.20)` | Tests d'intégration Testcontainers, rapports | Premier passage : build ✅, 11.8.10 ✅, **10.11.20 ❌** (TLS du contrôle Testcontainers, § 19 n° 10), corrigé puis relancé |
+| `build` | Compilation, tests unitaires et MockBukkit, `checkDocs`, JAR, rapports | ✅ sur `2588bb5` |
+| `integration (11.8.10)` / `integration (10.11.20)` | Tests d'intégration Testcontainers, rapports | Premier passage : build ✅, 11.8.10 ✅, **10.11.20 ❌** (TLS du contrôle Testcontainers, § 19 n° 10). Après correction (`2588bb5`) : **11.8.10 ✅ 19/19, 10.11.20 ✅ 19/19**, 0 ignoré |
 
-Le statut final de GitHub Actions est donné dans le message de fin de phase et sur la PR. **La CI est le premier environnement où Testcontainers et MariaDB 10.11 sont exécutés** : en local, l'absence de Docker a imposé le mode serveur externe sur 11.8.10.
+Correction automatique de la CI : **1 tentative sur 3** utilisée. Testcontainers et MariaDB 10.11 ne sont exécutés qu'en CI (pas de Docker en local). Les commits ajoutés après `2588bb5` (§ 21) sont vérifiés par la CI de la PR.
 
 ## 19. Problèmes rencontrés
 
@@ -321,6 +323,18 @@ Le statut final de GitHub Actions est donné dans le message de fin de phase et 
 | 8 | Latence « unknown » juste après le démarrage, et « 0 ms » | Mesure dès la requête de version ; affichage « < 1 ms » |
 | 9 | GitBook avait passé la langue de l'espace en `fr` | Remise en `en` (valeur du schéma officiel). **Conflit possible** : si la langue est rechangée dans l'interface GitBook, GitBook réécrira le fichier. |
 | 10 | **CI, job MariaDB 10.11.20 en échec** (1ʳᵉ tentative de correction automatique) : `Trying to connect with ssl, but ssl not enabled in the server`. MariaDB Connector/J 4 exige TLS par défaut ; MariaDB 10.11 n'a pas TLS configuré d'origine. Le contrôle de démarrage de Testcontainers échouait avant les tests (`initializationError`). Le job 11.8.10 et le build étaient verts. | `withUrlParam("sslMode", "disable")` sur le conteneur de test uniquement (les tests choisissent leur propre mode TLS). Comportement du plugin inchangé et voulu (`verify-full` refuse un serveur sans TLS), désormais documenté dans GitBook (*Database Configuration*, *Database Troubleshooting*). |
+
+## 19 bis. Revue ciblée (points d'attention du responsable)
+
+| Point | Vérification | Résultat |
+|---|---|---|
+| Tests MariaDB 10.11 et 11.8 | CI Testcontainers, 19 tests chacun | ✅ 19/19 et 19/19, 0 ignoré |
+| Chargement de Flyway sur Paper 1.21.11 | Bytecode `PluginClassLoader`, test ServiceLoader, serveur réel (« MariaDB 11.8 » détecté, V1 appliquée) | ✅ |
+| Transactions et rollbacks | 12 tests unitaires + 4 tests sur MariaDB réelle (commit, rollback complet, 50 écritures concurrentes, valeur hostile) | ✅ |
+| Perte de connexion et reconnexion | Unitaires, proxy TCP en intégration, arrêt réel de MariaDB sur Paper | ✅ |
+| Aucun SQL bloquant sur le thread principal | Appels bloquants refusés (`MAIN_THREAD`) ; init, opérations et surveillance sur threads dédiés ; `/sas database status` sans SQL ; **nouveau** test : `serverThread()` planifie sur le thread principal sans exécuter sur l'appelant | ✅ |
+| Fermeture des connexions et exécuteurs | Compteur de connexions ouvertes à 0, pool réel `active = 0` ; **corrigé** : l'arrêt attend désormais la fin du thread de surveillance (borné) ; **nouveau** test : plus aucun thread `StealASpawner-DB*` vivant après l'arrêt | ✅ |
+| Protection des identifiants | Masquage, URL sans identifiant **vérifiée par le parseur du pilote** ; **corrigé** : un chemin de CA contenant `&` était tronqué silencieusement par le pilote (`/srv/a&b/ca.pem` → `/srv/a`), il est désormais refusé par la validation | ✅ |
 
 ## 20. Limites connues
 
@@ -344,7 +358,8 @@ Le statut final de GitHub Actions est donné dans le message de fin de phase et 
 | `33dd0f8` | `ci: run MariaDB integration tests on MariaDB 11.8.10 and 10.11.20` |
 | `f22cfc8` | `docs: document phase 1.3 architecture, packaging, changelog and development log` |
 | `ff69866` | `docs: add phase 1.3 development report` |
-| *(correctif)* | `fix(ci): disable TLS for the Testcontainers readiness check on MariaDB 10.11` |
+| `2588bb5` | `fix(ci): disable TLS for the Testcontainers readiness check on MariaDB 10.11` |
+| *(revue)* | `fix(database): reject CA paths the driver cannot parse and wait for the health monitor on shutdown` |
 
 Le build (120 tests, `checkDocs`) a été vérifié à l'état du commit `f9ac394`.
 
@@ -354,7 +369,7 @@ Le build (120 tests, `checkDocs`) a été vérifié à l'état du commit `f9ac39
 
 ## 23. Éléments restant à valider
 
-1. **Relire et valider** la PR #5 et son résultat CI, en particulier le premier passage de Testcontainers et de MariaDB 10.11.
+1. **Relire et valider** la PR #5 (CI verte sur MariaDB 10.11.20 et 11.8.10).
 2. **Politique d'échec au démarrage** : le plugin reste actif avec la base `FAILED`. À confirmer, ou à remplacer par une désactivation du plugin dans une phase de gameplay.
 3. **Choix de packaging** (`libraries` de Paper) et contrainte Internet au premier démarrage.
 4. **Langue GitBook** : vérifier qu'elle reste `en` après la synchronisation.

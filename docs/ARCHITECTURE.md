@@ -36,7 +36,7 @@ StealASpawner/
 │   │   ├── plugin.yml                       Commande, permissions, liste `libraries` générée
 │   │   ├── config.yml, messages.yml, spawners.yml, economy.yml, collectors.yml, database.yml
 │   │   └── db/migration/V1__initial_schema.sql
-│   ├── test/java/…                          120 tests JUnit 6 / MockBukkit (sans base de données)
+│   ├── test/java/…                          125 tests JUnit 6 / MockBukkit (sans base de données)
 │   └── integrationTest/                     19 tests contre une vraie MariaDB (Testcontainers ou serveur externe)
 └── docs/
 ```
@@ -170,7 +170,7 @@ Protection contre les doubles crédits et duplications : `operation_id` unique p
 
 ### Tests
 
-- **Unitaires (120)** : fournisseur JDBC factice instrumenté (`FakeConnectionProvider`, proxys `Connection`) pour les transactions, l'exécuteur et le cycle de vie ; MockBukkit pour les commandes.
+- **Unitaires (125)** : fournisseur JDBC factice instrumenté (`FakeConnectionProvider`, proxys `Connection`) pour les transactions, l'exécuteur et le cycle de vie ; MockBukkit pour les commandes.
 - **Intégration (19)** : vraie MariaDB (Testcontainers en CI sur 11.8.10 et 10.11.20 ; serveur externe en local via `SAS_IT_MARIADB_*`). Coupures réseau simulées par un proxy TCP (`TcpProxy`). La tâche `integrationTest` échoue si aucun test n'est exécuté ou si un test est ignoré. Jamais H2.
 - La cible de ~400 joueurs **n'est pas validée** : aucun test de charge représentatif à ce stade.
 
