@@ -352,6 +352,11 @@ Correction automatique de la CI : **1 tentative sur 3** utilisée (`2588bb5`). T
 | Arrêt borné, MariaDB injoignable ou SQL bloqué | Tests d'intégration réels : requête bloquée **2,0 s**, MariaDB muet **7,0 s** (défaut corrigé, § 19 n° 12) ; test unitaire avec pool impossible à fermer (5,0 s) ; arrêt pendant l'initialisation (1,0 s) ; scénario Paper réel rejoué | ✅ Borné (environ 30 s au maximum avec les valeurs par défaut) |
 | Rapport distinguant les commits | § 18 : un résultat par commit | ✅ |
 | Conflits avec `develop` | `develop` = `70bcd3e`, qui est aussi la base de la branche ; `git merge-tree` sans conflit | ✅ Aucun conflit |
+| Thread de fermeture et arrêt de la JVM | Code : threads `StealASpawner-DB-n`, `-Health` et `-Close` créés en démon ; threads HikariCP démons (fabrique `UtilityElf$DefaultThreadFactory` appelée avec `true`). Vérification réelle : juste après l'arrêt (7,0 s) il reste `StealASpawner-DB-2 [daemon]` et `StealASpawner-DB-Close [daemon]` | ✅ Ne peuvent pas empêcher l'arrêt de la JVM |
+| Libération finale des ressources | Vérification réelle : environ 30 s après le début de la lecture bloquée (= `socket-timeout-ms` de test), plus aucun thread de l'ancienne instance ; après l'arrêt suivant, plus aucun thread `StealASpawner`/Hikari/MariaDB | ✅ Libérées au plus tard à `socket-timeout-ms` |
+| Opérations interrompues jamais signalées comme réussies | Opération bloquée : `FAILED`, `CONNECTION_FAILED` (« Socket timout error ») ; file annulée en `SHUTTING_DOWN` ; commit interrompu en `COMMIT_UNCERTAIN` (test unitaire) ; une future n'est complétée avec succès que si le travail a réellement retourné un résultat | ✅ |
+| Anciens threads et nouvelle instance | Aucun état statique partagé (seul `ThreadLocal` de transaction, propre au chargeur de classes et vidé en `finally`) ; MBeans HikariCP non enregistrés (pas de collision de nom) ; tâches serveur ignorées après désactivation (test) ; ancienne instance en `STOPPED` (ses threads tardifs ne journalisent rien et n'accèdent qu'à leurs propres objets). Vérification réelle : seconde instance `READY` sur la même base **pendant** la libération de la première, écriture/lecture OK, aucun avertissement | ✅ Aucune interaction |
+| Délai d'arrêt et délai de libération | Distinction documentée dans GitBook (*Database Status*) : arrêt du plugin environ 30 s au maximum par défaut ; libération complète d'une connexion bloquée à `socket-timeout-ms` (60 s par défaut) | ✅ |
 
 ## 20. Limites connues
 
@@ -360,6 +365,7 @@ Correction automatique de la CI : **1 tentative sur 3** utilisée (`2588bb5`). T
 - **Échec au démarrage** : état `FAILED` jusqu'au redémarrage, sans nouvelle tentative automatique (choix documenté).
 - **Un seul compte** pour les migrations et l'exécution. La séparation passe par une procédure GRANT/REVOKE documentée ; elle n'est pas encore configurable.
 - **Arrêt avec un MariaDB muet** : le serveur s'arrête en temps borné, mais une connexion bloquée n'est libérée qu'en arrière-plan, à l'expiration de `socket-timeout-ms` (thread démon). Un avertissement est journalisé.
+- **Instruction déjà transmise** à un MariaDB devenu muet : le plugin la signale en échec et ne la rejoue jamais, mais son effet côté serveur n'est pas connu (elle a pu être exécutée, ou continuer jusqu'à ce que MariaDB détecte la déconnexion). Les futures opérations économiques devront utiliser des identifiants d'opération idempotents (voir ARCHITECTURE.md).
 - **Pendant une coupure**, la détection prend jusqu'à un intervalle de vérification plus `connection-timeout-ms`. Les opérations lancées entre-temps échouent avec `CONNECTION_FAILED`.
 - **Reload** : tout changement de `database.yml` impose un redémarrage.
 - HikariCP écrit ses propres avertissements (« Failed to validate connection ») pendant une coupure.

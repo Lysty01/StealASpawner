@@ -204,3 +204,13 @@ HikariCP 7.1.0 · MariaDB Connector/J 4.0.0 (Java 17+) · Flyway 13.13.0 (`flywa
 - **Défaut trouvé** par un nouveau test d'intégration (proxy TCP en mode « trou noir ») : l'arrêt durait 29,5 s (= `socket-timeout-ms`) quand MariaDB cessait de répondre. Dump de threads : `HikariDataSource.close()` → `Connection.abort()` de MariaDB Connector/J attend le verrou du thread SQL bloqué en lecture. Correction : fermeture du pool dans un thread dédié, attente de 5 s maximum. Mesures : requête bloquée 2,0 s, MariaDB muet 7,0 s.
 - Tests ajoutés : 1 unitaire (pool impossible à fermer), 2 d'intégration (requête bloquée, MariaDB muet). Totaux : 126 unitaires, 21 d'intégration. Scénario Paper réel rejoué.
 - Aucun conflit avec `develop` (`70bcd3e`, base de la branche).
+
+### Vérifications finales (avant fusion)
+
+Vérification locale sur MariaDB réelle, avec un test temporaire non commité (MariaDB muet pendant une opération, puis seconde instance sur la même base) :
+- juste après l'arrêt (7,0 s) : restent `StealASpawner-DB-2` et `StealASpawner-DB-Close`, tous deux démons, qui n'empêchent pas l'arrêt de la JVM ;
+- libération complète environ 30 s après le début de la lecture bloquée (`socket-timeout-ms`), puis plus aucun thread ;
+- l'opération interrompue se termine en `FAILED` (`CONNECTION_FAILED`), jamais en succès ;
+- une seconde instance démarrée pendant la libération est `READY`, lit et écrit normalement, sans avertissement.
+
+Aucun défaut de code. Documentation précisée : délai d'arrêt du plugin et délai de libération complète (GitBook, *Database Status*).
