@@ -1,5 +1,6 @@
 package com.stealaspawner.config;
 
+import com.stealaspawner.logging.LogLevel;
 import java.time.Instant;
 import java.util.EnumMap;
 import java.util.Map;

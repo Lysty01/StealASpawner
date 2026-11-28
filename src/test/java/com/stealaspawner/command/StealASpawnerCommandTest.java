@@ -2,7 +2,7 @@ package com.stealaspawner.command;
 
 import com.stealaspawner.StealASpawnerPlugin;
 import com.stealaspawner.config.ConfigurationSnapshot;
-import com.stealaspawner.config.LogLevel;
+import com.stealaspawner.logging.LogLevel;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.command.PluginCommand;

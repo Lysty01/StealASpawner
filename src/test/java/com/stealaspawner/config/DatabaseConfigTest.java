@@ -1,5 +1,6 @@
 package com.stealaspawner.config;
 
+import com.stealaspawner.logging.LogLevel;
 import com.stealaspawner.testutil.CapturingLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

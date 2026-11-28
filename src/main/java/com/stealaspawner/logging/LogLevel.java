@@ -1,4 +1,4 @@
-package com.stealaspawner.config;
+package com.stealaspawner.logging;
 
 import java.util.Arrays;
 import java.util.Locale;
