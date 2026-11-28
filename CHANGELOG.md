@@ -6,6 +6,26 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/) et le pr
 
 ## [Non publié]
 
+### Ajouté — Phase 1.4 : architecture des services
+
+- `core.service` : `ServiceKey`, `ServiceRegistry` (registre typé par instance : doublons, services obligatoires/facultatifs, verrouillage après démarrage, nettoyage à l'arrêt ; pas de Service Locator global).
+- `core.lifecycle` : `ServiceLifecycleManager` (ordre des dépendances, détection des dépendances manquantes et des cycles, nettoyage en ordre inverse après un échec, arrêt borné par service sur thread démon, arrêt idempotent), `ServiceDefinition`, `ServiceState`, `ServiceSnapshot`, `LifecycleException`, `Availability`, `PluginReadiness` (activé / infrastructure / base / services de gameplay / gameplay).
+- `core.execution` : `TaskScope` (tâches d'une instance, résultats livrés sur le thread serveur uniquement si l'instance est active, aucune future terminée conservée), `ServerThreadExecutor`, `ScopeClosedException`.
+- `core.result` : conventions `OperationStatus` et `OperationResult` ; `database.OperationFailures` (« rien d'exécuté » distinct de « résultat inconnu ») ; `database.DatabaseAvailability`.
+- Plugin assemblé autour du cycle de vie : `configuration` → `database` → `tasks`, arrêt en ordre inverse ; ordre et niveaux de disponibilité journalisés au démarrage.
+- `PackageDependencyTest` : sens des dépendances entre packages et absence de cycle vérifiés automatiquement.
+- Tests : 196 unitaires (+70), 23 d'intégration par version MariaDB (+2).
+- GitBook : page *Lifecycle & Availability* ; pages Administration, Installation, Troubleshooting, Database Status, Feature Status et Changelog mises à jour.
+
+### Modifié — Phase 1.4
+
+- `LogLevel` déplacé de `config` vers `logging` (suppression du cycle `config` ↔ `logging`).
+- `DatabaseManager.shutdownBound()` expose la borne d'arrêt existante (aucun changement de comportement).
+
+### Corrigé — Phase 1.4
+
+- Surveillance MariaDB : une connexion devenue invalide pendant une coupure était remise dans le pool ; la première vérification après le retour de MariaDB pouvait échouer à tort. Elle est désormais évincée et la vérification est retentée une fois.
+
 ### Ajouté — Phase 1.3 : infrastructure MariaDB
 
 - Dépendances d'exécution HikariCP 7.1.0, MariaDB Connector/J 4.0.0, Flyway 13.13.0 (`flyway-core`, `flyway-mysql`), chargées par le mécanisme `libraries` de Paper (liste générée depuis `build.gradle.kts`, aucune relocalisation).
